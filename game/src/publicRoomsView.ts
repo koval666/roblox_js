@@ -1,11 +1,15 @@
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
+import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
+import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { blockUpperRooms } from './blocks';
+import { firePole, firePoleOpening } from './firePole';
 import { buildLabels } from './labelsView';
 import { publicInteriors } from './publicRooms';
+import { schoolAuditoriumId, schoolStage, schoolStageCurtainColor } from './school';
 import { localBox, type WallBox } from './structures';
 
 export function buildPublicRooms(scene: Scene) {
@@ -21,7 +25,7 @@ export function buildPublicRooms(scene: Scene) {
     const colors = {
       wall: hospital || school ? '#F4F3EF' : '#ECE8DE',
       floor: hospital ? '#EAECEE' : '#BDB5A7',
-      finish: hospital ? '#F2F3F2' : '#D2CCBE',
+      finish: hospital ? '#F2F3F2' : school ? '#E6E2D8' : '#D2CCBE',
       step: '#ACA99F',
       guard: '#4A5963',
       trim: accents,
@@ -46,9 +50,70 @@ export function buildPublicRooms(scene: Scene) {
       batches.set(material, batch);
     }
 
-    for (const { kind, bounds } of parts) {
+    for (const { kind, bounds, color } of parts) {
       if (kind === 'stairStop') continue;
-      solid(bounds, colors[kind]);
+      if (kind === 'pole') {
+        const material = new StandardMaterial('fire-pole-yellow', scene);
+        material.diffuseColor = Color3.FromHexString('#FFCA32');
+        const shaft = CreateCylinder(firePole.target.id, { diameter: bounds.width, height: bounds.height }, scene);
+        shaft.position.set(bounds.x, bounds.y + bounds.height / 2, bounds.z);
+        shaft.material = material;
+        shaft.isPickable = false;
+        shaft.freezeWorldMatrix();
+
+        const metal = new StandardMaterial('fire-pole-metal', scene);
+        metal.diffuseColor = Color3.FromHexString('#79848A');
+        const base = CreateCylinder('fire-pole-base', { diameter: 0.38, height: 0.045 }, scene);
+        base.position.set(bounds.x, bounds.y + 0.0225, bounds.z);
+        const rim = CreateTorus('fire-pole-rim', { diameter: 2 * firePoleOpening.radius + 0.03, thickness: 0.065,
+          tessellation: 48 }, scene);
+        rim.position.set(bounds.x, firePoleOpening.elevation + 0.008, bounds.z);
+        for (const mesh of [base, rim]) {
+          mesh.material = metal;
+          mesh.isPickable = false;
+          mesh.freezeWorldMatrix();
+        }
+        continue;
+      }
+      if (kind === 'poleGuard') {
+        solid({ ...bounds, height: 0.045, width: bounds.width + 0.1, depth: bounds.depth + 0.1 }, '#79848A');
+        for (const y of [0.48, 0.86]) {
+          solid({ ...bounds, y: bounds.y + y, height: 0.08 }, colors.guard);
+        }
+        if (bounds.depth > bounds.width) {
+          const box = localBox(bounds);
+          for (const side of [-1, 1]) {
+            solid(box(0, 0, side * (bounds.depth - bounds.width) / 2, bounds.width, bounds.height, bounds.width),
+              colors.guard);
+          }
+        }
+        continue;
+      }
+      if (school && kind === 'guard') {
+        const alongZ = bounds.depth > bounds.width;
+        const length = alongZ ? bounds.depth : bounds.width;
+        const thickness = alongZ ? bounds.width : bounds.depth;
+        const box = localBox(bounds);
+        const course = 0.14;
+        const spacing = length / Math.ceil(length / 0.42);
+        const joint = 0.014;
+        solid(bounds, '#A18478');
+        for (let row = 0; row < 6; row++) {
+          for (let offset = -(row % 2) * spacing / 2; offset < length - joint; offset += spacing) {
+            const left = Math.max(0, offset) + joint / 2;
+            const right = Math.min(length, offset + spacing) - joint / 2;
+            const middle = (left + right - length) / 2;
+            const span = right - left;
+            const y = 0.024 + row * course;
+            solid(box(alongZ ? 0 : middle, y, alongZ ? middle : 0,
+              alongZ ? thickness + 0.009 : span, course - joint, alongZ ? span : thickness + 0.009), '#8E4A42');
+          }
+        }
+        solid({ ...bounds, y: bounds.y + bounds.height - 0.065, height: 0.065,
+          width: bounds.width + 0.06, depth: bounds.depth + 0.06 }, '#E9E1D7');
+        continue;
+      }
+      solid(bounds, color ?? colors[kind]);
       if ((hospital || school) && kind === 'wall' && bounds.height > 2.4) {
         solid({
           ...bounds, y: bounds.y + 1.48, height: hospital ? 0.29 : 0.16,
@@ -57,7 +122,7 @@ export function buildPublicRooms(scene: Scene) {
       }
       if (kind === 'step') {
         solid({ ...bounds, y: bounds.y + bounds.height, width: bounds.width - 0.04, height: 0.009 },
-          '#C3B9A8');
+          color ?? '#C3B9A8');
       }
     }
 
@@ -103,6 +168,41 @@ export function buildPublicRooms(scene: Scene) {
         solid(frame(x, height - 0.34, -0.27, 0.12, 0.26, 0.03), '#70D7BD');
       }
       solid(frame(0, height - 0.12, 0, opening, 0.1, 0.52), '#3F5265');
+    }
+
+    const lobby = rooms.find(room => room.id === 'town-school-lobby');
+    if (lobby) {
+      const box = localBox(building);
+      const z = (lobby.bounds.depth - building.depth) / 2 + 0.24;
+      const length = lobby.bounds.depth - 0.72;
+      solid(box(0, 0.014, z, 2.44, 0.013, length), '#773840');
+      solid(box(0, 0.027, z, 2.29, 0.003, length - 0.15), '#A3454D');
+    }
+
+    const auditorium = rooms.find(room => room.id === schoolAuditoriumId);
+    if (auditorium) {
+      const stage = schoolStage(auditorium.bounds);
+      const box = localBox(stage);
+      const top = auditorium.bounds.height - 0.28;
+      const curtain = schoolStageCurtainColor;
+      solid(box(0, top - 0.33, 0, 0.23, 0.33, stage.depth), curtain);
+      for (const side of [-1, 1]) {
+        for (const [i, x] of [-0.12, 0.04, -0.12].entries()) {
+          solid(box(x, stage.height, side * (stage.depth / 2 - 0.12 - i * 0.13),
+            0.17, top - stage.height - 0.2, 0.15), curtain);
+        }
+      }
+      solid(box(stage.width / 2 - 0.08, stage.height, 0, 0.1, top - stage.height, stage.depth), '#31394E');
+    }
+
+    const janitor = rooms.find(room => room.id === 'town-school-janitor');
+    if (janitor) {
+      const box = localBox(janitor.bounds);
+      const x = janitor.bounds.width / 2 - 1.6;
+      const z = -janitor.bounds.depth / 2 + 0.22;
+      solid(box(x, 0.05, z, 0.062, 1.45, 0.062), '#AA7B54');
+      solid(box(x, 0.015, z, 0.38, 0.13, 0.19), '#554C3D');
+      solid(box(x - 0.52, 0.01, z, 0.33, 0.29, 0.31), '#607582');
     }
 
     const gym = rooms.find(room => room.id === 'town-school-gym');

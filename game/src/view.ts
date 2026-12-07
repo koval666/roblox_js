@@ -2,6 +2,7 @@ import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
+import { SpotLight } from '@babylonjs/core/Lights/spotLight';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -31,14 +32,15 @@ import { buildPublicFurniture } from './publicFurnitureView';
 import { buildOutdoors } from './outdoorsView';
 import { buildStops } from './stopsView';
 import { buildPrison } from './prisonView';
-import { attic, atticEntry } from './attic';
+import { atticEntry } from './attic';
 import { buildPoliceAttic, buildPoliceCell } from './atticView';
 import { buildBunker } from './bunkerView';
-import { cemeteryCoffin } from './cemetery';
+import { buildHospitalPassage, buildXray } from './hospitalView';
 import { buildCemetery, buildCemeteryCoffin } from './cemeteryView';
 import { buildPark } from './parkView';
 import { buildDoors } from './doorView';
-import { currentTarget, type World } from './game';
+import { currentTarget, enclosedArea, type World } from './game';
+import { schoolStageCurtainColor, schoolStageDeckColor, schoolStageSwitchId } from './school';
 
 export function createView(engine: AbstractEngine, world: World) {
   const { groundSize, player } = world;
@@ -65,6 +67,7 @@ export function createView(engine: AbstractEngine, world: World) {
   // Геометрия подземной станции нужна только с первого спуска на неё.
   const platforms = new Map<string, ReturnType<typeof buildPlatforms>>();
   let builtAttic = false;
+  let builtHospitalPassage = false;
   if (world.location === 'island') {
     buildIsland(scene);
     buildTerrain(scene);
@@ -75,6 +78,7 @@ export function createView(engine: AbstractEngine, world: World) {
     buildMetroEntrances(scene);
     buildPublicRooms(scene);
     buildPoliceCell(scene);
+    buildXray(scene, world);
     buildOutdoors(scene);
     buildStops(scene);
     buildPrison(scene);
@@ -119,11 +123,23 @@ export function createView(engine: AbstractEngine, world: World) {
     box(control.id, control).material = plate;
     const button = box(control.id + '-key', { ...control, width: 0.13, depth: 0.15, height: 0.16, y: control.y + 0.07 });
     const light = box(control.id + '-lamp', control.lamp);
+    const spot = control.id === schoolStageSwitchId
+      ? new SpotLight('town-school-stage-spot', light.position.clone(), Vector3.Down(), 1.15, 1, scene)
+      : undefined;
+    if (spot) {
+      spot.diffuse = Color3.FromHexString('#FFDA9B');
+      spot.intensity = 1.38;
+      spot.range = 5;
+      spot.includedOnlyMeshes = scene.meshes.filter(mesh => [schoolStageDeckColor, schoolStageCurtainColor]
+        .some(color => mesh.name === `town-school-interior-public-room-${color}`));
+      spot.setEnabled(false);
+    }
     return () => {
       const material = control.on ? on : off;
       if (light.material === material) return;
       light.material = button.material = material;
       button.rotation.x = control.on ? 0.23 : -0.23;
+      spot?.setEnabled(control.on);
     };
   });
 
@@ -147,6 +163,10 @@ export function createView(engine: AbstractEngine, world: World) {
   let wasOnFoot = false;
   function sync(focus = currentTarget(world), seconds = 0) {
     const { station, ride } = world.metro;
+    if (world.hospitalRoom && !builtHospitalPassage) {
+      buildHospitalPassage(scene);
+      builtHospitalPassage = true;
+    }
     if (world.attic && !builtAttic) {
       buildPoliceAttic(scene);
       builtAttic = true;
@@ -181,7 +201,7 @@ export function createView(engine: AbstractEngine, world: World) {
     // При работе с предметами смотрим через плечо, чтобы герой не заслонял ручки.
     const shoulder = focus && !player.rest && focus.kind !== 'door' && focus.kind !== 'vehicle'
       && focus.kind !== 'ladder' && focus.kind !== 'helicopter' && focus.kind !== 'metro'
-      && focus.kind !== 'attic' && focus.kind !== 'cemetery' && !station ? 0.5 : 0;
+      && focus.kind !== 'attic' && focus.kind !== 'cemetery' && focus.kind !== 'hospital' && !station ? 0.5 : 0;
     camera.position.set(
       x - horizontal * Math.sin(world.yaw - shoulder),
       target.y + radius * Math.sin(pitch),
@@ -190,7 +210,7 @@ export function createView(engine: AbstractEngine, world: World) {
     if (car) camera.position.y = Math.max(0.2, camera.position.y);
     // Оставляем место для ближней плоскости даже при косом взгляде вдоль стены.
     const own = world.driving ?? world.piloting ?? player.rest;
-    const walls = station?.walls ?? (world.attic ? attic.walls : world.cemetery ? cemeteryCoffin.walls : world.walls);
+    const walls = enclosedArea(world)?.walls ?? world.walls;
     const obstacles = own ? walls.filter(wall => wall !== own.collider) : walls;
     const fraction = segmentFraction(target, camera.position, obstacles, 0.2);
     Vector3.LerpToRef(target, camera.position, fraction, camera.position);

@@ -74,6 +74,39 @@ describe('B04 — мебель общественных зданий', () => {
     expect(player.held).toBeUndefined();
   });
 
+  it('в кабинете English четыре места за партами обращены к доске', () => {
+    const world = createWorld('island');
+    const interior = publicInteriors.find(({ building }) => building.id === 'town-school')!;
+    const room = interior.rooms.find(({ id }) => id === 'town-school-study')!;
+    const school = world.publicFurnished.find(({ building }) => building.id === 'town-school')!;
+    const study = school.rooms.find(({ id }) => id === room.id)!;
+    const board = study.props.find(({ kind }) => kind === 'whiteboard')!.bounds;
+    const desks = study.props.filter(({ kind }) => kind === 'schoolDesk');
+    expect(room.label).toBe('English');
+    expect(desks).toHaveLength(4);
+    expect(study.places).toHaveLength(4);
+
+    for (const [i, seat] of study.places.entries()) {
+      const desk = localBox(seat)(0, 0, 1.3, 0, 0, 0);
+      expect(desks[i].bounds.x).toBeCloseTo(desk.x);
+      expect(desks[i].bounds.z).toBeCloseTo(desk.z);
+      expect((board.x - seat.x) * Math.sin(seat.yaw) + (board.z - seat.z) * Math.cos(seat.yaw)).toBeGreaterThan(0);
+    }
+
+    const points = reachablePoints(room.bounds, room.doorway, world.walls);
+    const seat = study.places[0];
+    const pose = points.map(point => aimAt(point, seat, study.places, world.walls)).find(Boolean)!;
+    expect(pose).toBeDefined();
+    Object.assign(world.player, pose);
+    world.yaw = pose.yaw;
+    expect(currentTarget(world)).toBe(seat);
+    const input = { moveX: 0, moveZ: 0, look: 0, tilt: 0, interactions: 1 };
+    step(world, input, 1 / 60);
+    expect(world.player.rest).toBe(seat);
+    step(world, input, 1 / 60);
+    expect(world.player.rest).toBeUndefined();
+  });
+
   it('в операционной можно лечь и встать, а в лаборатории открыть и закрыть шкаф и ящик', () => {
     const world = createWorld('island');
     const hospital = world.publicFurnished.find(({ building }) => building.id === 'town-hospital')!;

@@ -10,6 +10,7 @@ import { buildDoors } from './doorView';
 import { signs } from './junctions';
 import { buildJunctions } from './junctionsView';
 import { loadMap } from './map';
+import { motelId } from './motel';
 import { cabinSides, planeBox } from './plane';
 import { createPublicDoors } from './publicDoors';
 import { publicInteriors } from './publicRooms';
@@ -99,12 +100,18 @@ test('у торцов лестниц и под дверными перемычк
   const engine = new NullEngine();
   try {
     const scene = new Scene(engine);
+    // Наружные перемычки мотеля входят в фасад, внутренние — в отделку.
+    buildBlocks(scene);
     buildPublicRooms(scene);
     for (const { building, parts, rooms } of publicInteriors) {
       const step = parts.filter(part => part.kind === 'step').at(-1)?.bounds;
       if (step && building.id !== 'airport-tower') {
-        const from = localBox(step)(0.17, 1.12, step.depth / 2 + 0.6, 0, 0, 0);
-        checkFace(scene, from, new Vector3(-Math.sin(step.yaw), 0, -Math.cos(step.yaw)));
+        // У открытого марша видна передняя кромка верхней ступени, сзади примыкает галерея.
+        const open = building.id === motelId;
+        const direction = open ? 1 : -1;
+        const from = localBox(step)(0.17, open ? step.height - 0.08 : 1.12,
+          -direction * (step.depth / 2 + 0.6), 0, 0, 0);
+        checkFace(scene, from, new Vector3(direction * Math.sin(step.yaw), 0, direction * Math.cos(step.yaw)));
       }
       for (const { doorway } of rooms) {
         if (doorway) checkFace(scene, localBox(doorway)(0.23, -0.8, 0.01, 0, 0, 0), Vector3.Up());

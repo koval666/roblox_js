@@ -56,6 +56,36 @@ export function localBox({ x, y, z, yaw }: Pose) {
   });
 }
 
+function terraceOpening(house: House) {
+  if (house.layout !== 'double') return undefined;
+  const y = house.height / 2;
+  return { x: -house.width / 2, y, z: -0.18 * house.depth,
+    width: 2.16, height: Math.min(house.doorHeight, y - 0.16) };
+}
+
+export function homeTerrace(house: House) {
+  const opening = terraceOpening(house);
+  if (!opening) return undefined;
+  const box = localBox(house);
+  const extension = 2.65;
+  const depth = 4.9;
+  const z = opening.z - 0.12;
+  const thickness = 0.22;
+  const railHeight = 1.12;
+  const slab = 0.24;
+  const floor: WallBox = {
+    ...box(opening.x + (house.wallThickness - extension) / 2, opening.y - slab, z,
+      extension + house.wallThickness, slab, depth),
+    surface: 'flat',
+  };
+  const rails = [box(opening.x - extension + thickness / 2, opening.y, z, thickness, railHeight, depth)];
+  for (const side of [-1, 1]) {
+    rails.push(box(opening.x - (extension - thickness) / 2, opening.y,
+      z + side * (depth - thickness) / 2, extension - thickness, railHeight, thickness));
+  }
+  return { opening, floor, rails };
+}
+
 export function houseWalls(house: House): WallBox[] {
   const { width, height, depth, wallThickness, doorWidth, doorHeight } = house;
   const wall = localBox(house);
@@ -64,8 +94,22 @@ export function houseWalls(house: House): WallBox[] {
   const jambWidth = (width - doorWidth) / 2;
   const jambX = (width + doorWidth) / 4;
 
+  const opening = terraceOpening(house);
+  const interiorDepth = depth - 2 * wallThickness;
+  const left = [wall(-sideX, 0, 0, wallThickness, opening?.y ?? height, interiorDepth)];
+  if (opening) {
+    const start = opening.z - opening.width / 2;
+    const end = opening.z + opening.width / 2;
+    const edge = interiorDepth / 2;
+    const lintelY = opening.y + opening.height;
+    left.push(
+      wall(-sideX, opening.y, (start - edge) / 2, wallThickness, height - opening.y, start + edge),
+      wall(-sideX, opening.y, (end + edge) / 2, wallThickness, height - opening.y, edge - end),
+      wall(-sideX, lintelY, opening.z, wallThickness, height - lintelY, opening.width),
+    );
+  }
   return [
-    wall(-sideX, 0, 0, wallThickness, height, depth - 2 * wallThickness),
+    ...left,
     wall(sideX, 0, 0, wallThickness, height, depth - 2 * wallThickness),
     wall(0, 0, faceZ, width, height, wallThickness),
     wall(-jambX, 0, -faceZ, jambWidth, height, wallThickness),

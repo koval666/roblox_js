@@ -4,7 +4,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { expect, test } from 'vitest';
 import { toggleCabinet, updateCabinets } from './cabinets';
 import { toggleCarry, type CarryItem } from './carry';
-import { walk } from './collision';
+import { segmentFraction, walk } from './collision';
 import { createDoor, toggleDoor, updateDoor } from './doors';
 import { createFurnishings } from './furnishings';
 import { buildFurnishings } from './furnishingsView';
@@ -12,7 +12,7 @@ import { createHome, garageParts, homePartitions } from './homes';
 import { createWorld } from './game';
 import { findInteraction, type InteractionTarget } from './interaction';
 import { endRest, startRest } from './rest';
-import { houseCeiling, houseFloor, houseLevels, houseWalls, localBox } from './structures';
+import { homeTerrace, houseCeiling, houseFloor, houseLevels, houseWalls, localBox } from './structures';
 import { advanceVehicle } from './vehicleMotion';
 import { createVehicles, exitPoints, syncVehicle } from './vehicles';
 
@@ -23,12 +23,13 @@ test.each([1, 2, 'garage'] as const)('обставленный дом %s: дей
   const { places: [chair, bed], tables: [{ items }], cabinets, colliders } = createFurnishings(house);
   const door = createDoor(house);
   const { steps, slabs, rails } = houseLevels(house);
+  const terrace = homeTerrace(house);
   const box = localBox(house);
   const local = (x: number, z: number, y = 0.01) => box(x, y, z, 0, 0, 0);
   const wallSwitch = { ...local(1.65, -house.depth / 2 + 0.25, 1.15), id: 'switch' };
-  const surfaces = [houseFloor(house), ...steps, ...slabs];
+  const surfaces = [houseFloor(house), ...steps, ...slabs, ...(terrace ? [terrace.floor] : [])];
   const walls = [...houseWalls(house), ...homePartitions(house), ...garageParts(house), houseCeiling(house),
-    ...surfaces, ...rails, door.collider, ...colliders];
+    ...surfaces, ...rails, ...(terrace?.rails ?? []), door.collider, ...colliders];
   const targets = [door, wallSwitch, chair, bed, ...items, ...cabinets.flatMap(cabinet => cabinet.targets)];
   const outside = -house.depth / 2 - 0.9;
   const player = { ...local(0, outside, 0), held: undefined as CarryItem | undefined };
@@ -101,6 +102,24 @@ test.each([1, 2, 'garage'] as const)('обставленный дом %s: дей
   startRest(player, chair);
   expect(endRest(player, chair, walls)).toBe(true);
   if (double) {
+    go(chairApproach.x, chairApproach.z, upper);
+    const { x, z } = terrace!.opening;
+    const deckX = x - 1.35;
+    const cameraHeight = upper + 1.45;
+    expect(segmentFraction(local(x + 1, z, cameraHeight), local(deckX, z, cameraHeight), walls, 0.2)).toBe(1);
+    expect(segmentFraction(local(x + 1, z, 1.45), local(deckX, z, 1.45), walls, 0.2)).toBeLessThan(1);
+    go(deckX, z, upper);
+    for (const [outsideX, outsideZ] of [[deckX - 3, z], [deckX, z + 4], [deckX, z - 4]]) {
+      const outside = local(outsideX, outsideZ, upper);
+      const dx = outside.x - player.x;
+      const dz = outside.z - player.z;
+      const blocked = walk(player, dx, dz, walls, surfaces, 1);
+      expect(blocked.y).toBeCloseTo(upper);
+      expect(blocked.grounded).toBe(true);
+      expect(Math.hypot(blocked.x - outside.x, blocked.z - outside.z)).toBeGreaterThan(1);
+    }
+    go(deckX, z - 1.25, upper);
+    go(deckX, z, upper);
     go(chairApproach.x, chairApproach.z, upper);
     go(0, chairApproach.z, upper);
     go(0, 2.7, upper);

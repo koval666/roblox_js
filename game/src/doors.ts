@@ -10,6 +10,7 @@ export interface Door extends InteractionTarget {
   readonly color: string;
   readonly finish?: 'storefront' | 'service';
   readonly collider: WallBox;
+  secondLeaf?: Door;
   isOpen: boolean;
   progress: number;
 }
@@ -26,11 +27,11 @@ export function createDoor(house: House): Door {
 
 export function createDoorLeaf(
   opening: Pose & { id: string }, openingWidth: number, openingHeight: number, wallThickness: number,
-  color: string, finish?: Door['finish'], hingeSide: Door['hingeSide'] = 'left',
+  color: string, finish?: Door['finish'], hingeSide: Door['hingeSide'] = 'left', leafWidth?: number,
 ): Door {
   const { id, x, y, z, yaw } = opening;
   const depth = Math.min(0.1, wallThickness * 0.55, openingWidth * 0.08);
-  const width = openingWidth * 0.96 - depth;
+  const width = leafWidth ?? openingWidth * 0.96 - depth;
   const halfSpan = hingeSide === 'left' ? width / 2 : -width / 2;
   const hinge = {
     x: x - halfSpan * Math.cos(yaw),
@@ -46,7 +47,24 @@ export function createDoorLeaf(
   };
 }
 
-function sweepsThroughPlayer(door: Door, player: PlayerPosition, progress: number) {
+export function createDoubleDoor(opening: Pose & { id: string }, width: number, height: number, color: string) {
+  // У внешних петель оставляем зазор для поворота, у центрального стыка — 1 см.
+  const span = width / 2 - 0.055;
+  const leaf = (side: number) => createDoorLeaf({
+    ...opening, id: side < 0 ? opening.id : opening.id + '-right',
+    x: opening.x + side * (span / 2 + 0.005) * Math.cos(opening.yaw),
+    z: opening.z - side * (span / 2 + 0.005) * Math.sin(opening.yaw),
+  }, width / 2, height, 0.14, color, 'service', side < 0 ? 'left' : 'right', span);
+  const door = leaf(-1);
+  door.secondLeaf = leaf(1);
+  // Действие остаётся в центре проёма при любом угле обеих створок.
+  door.x = opening.x;
+  door.z = opening.z;
+  return door;
+}
+
+function sweepsThroughPlayer(door: Door, player: PlayerPosition, progress: number): boolean {
+  if (door.secondLeaf && sweepsThroughPlayer(door.secondLeaf, player, progress)) return true;
   const { collider, hinge, hingeSide } = door;
   if (player.y >= collider.y + collider.height || player.y + playerHeight <= collider.y) return false;
 
@@ -93,6 +111,7 @@ function sweepsThroughPlayer(door: Door, player: PlayerPosition, progress: numbe
 export function toggleDoor(door: Door, player: PlayerPosition): boolean {
   if (door.isOpen && sweepsThroughPlayer(door, player, 0)) return false;
   door.isOpen = !door.isOpen;
+  if (door.secondLeaf) door.secondLeaf.isOpen = door.isOpen;
   return true;
 }
 
@@ -103,10 +122,18 @@ export function updateDoor(door: Door, player: PlayerPosition, seconds: number):
   const progress = door.progress + Math.sign(target - door.progress) * step;
   if (sweepsThroughPlayer(door, player, progress)) {
     // Игрок мог войти на траекторию уже после начала закрытия.
-    if (!door.isOpen) door.isOpen = true;
+    if (!door.isOpen) {
+      door.isOpen = true;
+      if (door.secondLeaf) door.secondLeaf.isOpen = true;
+    }
     return;
   }
 
+  setAngle(door, progress);
+  if (door.secondLeaf) setAngle(door.secondLeaf, progress);
+}
+
+function setAngle(door: Door, progress: number) {
   door.progress = progress;
   const { collider, hinge, hingeSide } = door;
   const direction = hingeSide === 'left' ? 1 : -1;

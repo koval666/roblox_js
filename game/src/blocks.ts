@@ -1,5 +1,6 @@
 import { islandPoint, isletHome } from './island';
 import type { Pose } from './map';
+import { createMotel } from './motel';
 import { planeWalls } from './plane';
 import type { RestPlace } from './rest';
 import { localBox, type WallBox } from './structures';
@@ -91,11 +92,10 @@ export const blockBuildings: readonly BlockBuilding[] = [
   school,
   building('town-hall', 'Мэрия', '#E1D2BC', 47, 70, 13, 17, 8.5, west),
   building('town-fire', 'Пожарная часть', '#C46B5A', 47, 86, 14, 17, 7.0, west,
-    [['engine', -2.5, 5.2, 4.2], ['main', 4.5, 2.1, 2.7]]),
+    [['engine', -4.4, 4.1, 4.2], ['engine-2', 0.2, 4.1, 4.2], ['main', 4.5, 2.1, 2.7]]),
 
   building('town-jetts', 'Jett’s Jungle Nuggets', '#E8AC56', 8.5, -38, 19, 14, 5.3, north),
-  building('town-motel', 'Мотель', '#D8BB9B', -18, -41, 24, 17, 7.2, north,
-    [['west', -7.5, 2.2, 2.6], ['main', 0, 2.3, 2.7], ['east', 7.5, 2.2, 2.6]]),
+  createMotel(),
   building('town-grocery', 'Продукты', '#72A277', 45.5, -0.7, 12, 15, 5.6, west,
     [['main', 3, 3.2, 2.9]]),
   building('town-plaza', 'Haven Plaza', '#B1B5C0', 51, -40, 26, 24, 8.8, west,
@@ -176,8 +176,8 @@ export const blockGround: readonly BlockGround[] = [
   drive('town-hospital-drive', 19.75, 69, 2.5, 5.8),
   ground('town-hospital-path', 'paving', 14.75, 77.3, 4.2, 7.5, { yaw: west }),
   ground('town-hall-path', 'paving', 37, 70, 4.2, 3, { yaw: west }),
-  ground('town-fire-drive', 'paving', 37, 88, 6.9, 3, { yaw: west }),
-  drive('town-fire-curb-cut', 34.25, 88.5, 2.5, 6),
+  ground('town-fire-drive', 'paving', 37, 88.1, 9.6, 3, { yaw: west }),
+  drive('town-fire-curb-cut', 34.25, 88.1, 2.5, 9.6),
   ground('town-grocery-path', 'paving', 36.75, -3.7, 4.2, 2.5, { yaw: west }),
   ground('town-jetts-terrace', 'paving', 8.5, -27.75, 19, 6.5, { label: 'Терраса' }),
   ground('town-motel-parking', 'parking', -18, -28.5, 24, 8, { bays: 7, bayCenter: -0.3, yaw: north }),

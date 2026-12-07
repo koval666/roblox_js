@@ -3,6 +3,7 @@ import { blockUpperRooms } from './blocks';
 import { segmentFraction, walk } from './collision';
 import { toggleDoor, updateDoor } from './doors';
 import { createPublicDoors, isVehicleEntrance } from './publicDoors';
+import { motelId, motelRoomEntrances } from './motel';
 import { createPublicFurniture } from './publicFurniture';
 import { publicInteriors } from './publicRooms';
 import { localBox, type WallBox } from './structures';
@@ -25,9 +26,10 @@ function inside(point: Pick<WallBox, 'x' | 'y' | 'z'>, room: WallBox) {
 test.each(publicInteriors)('$building.id — путь от входов во все комнаты и обратно', ({ building, parts, rooms }) => {
   const box = localBox(building);
   const solids = parts.filter(part => part.kind !== 'finish' && part.kind !== 'trim');
-  const doors = createPublicDoors().filter(door => building.entrances.some(entry => entry.id === door.id));
+  const entries = building.id === motelId ? [...building.entrances, ...motelRoomEntrances] : building.entrances;
+  const doors = createPublicDoors().filter(door => entries.some(entry => entry.id === door.id));
   for (const door of doors) {
-    const entry = building.entrances.find(entry => entry.id === door.id)!;
+    const entry = entries.find(entry => entry.id === door.id)!;
     toggleDoor(door, entry.approach);
     updateDoor(door, entry.approach, 1);
     expect(door.progress, entry.id).toBe(1);
@@ -37,7 +39,9 @@ test.each(publicInteriors)('$building.id — путь от входов во в�
   const surfaces = walls.filter(wall => wall.surface);
   const point = (x: number, y: number, z: number) => box(x, y, z, 0, 0, 0);
   const doorZ = -building.depth / 2;
-  const startZ = doorZ + 1.1;
+  const firstEntrance = building.entrances[0].at;
+  const startZ = 1.1 + (firstEntrance.x - building.x) * Math.sin(building.yaw)
+    + (firstEntrance.z - building.z) * Math.cos(building.yaw);
   const destinations = [...rooms.map(room => ({ id: room.id, bounds: room.bounds }))];
 
   for (const { id, offset, approach } of building.entrances) {
@@ -115,16 +119,19 @@ test('комнаты имеют уникальные ID, а верхние за�
   }
 });
 
-test('операционная и лаборатория выходят в коридор второго этажа больницы через отдельные проёмы', () => {
+test('палаты, МРТ и операционная выходят в один коридор внизу, лаборатория осталась наверху', () => {
   const { rooms } = publicInteriors.find(({ building }) => building.id === 'town-hospital')!;
   const landing = rooms.find(({ id }) => id === 'town-hospital-landing')!;
-  const operatingRoom = rooms.find(({ id }) => id === 'town-hospital-operating-room')!;
   const laboratory = rooms.find(({ id }) => id === 'town-hospital-laboratory')!;
-  for (const room of [operatingRoom, laboratory]) {
-    expect(room.bounds.y).toBe(landing.bounds.y);
+  expect(laboratory.bounds.y).toBe(landing.bounds.y);
+  const reception = rooms.find(({ id }) => id === 'town-hospital-reception')!;
+  const corridor = ['emergency', 'xray', 'wards', 'operating-room'].map(suffix =>
+    rooms.find(({ id }) => id === 'town-hospital-' + suffix)!);
+  for (const room of corridor) {
+    expect(room.bounds.y).toBe(reception.bounds.y);
     expect(room.doorway?.width).toBeGreaterThan(1.8);
   }
-  expect(operatingRoom.doorway).not.toEqual(laboratory.doorway);
+  expect(new Set(corridor.map(room => JSON.stringify(room.doorway))).size).toBe(4);
 });
 
 test('кинозал расположен у первой двери справа от входного холла Haven Plaza', () => {

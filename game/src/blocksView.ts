@@ -1,5 +1,6 @@
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
@@ -8,6 +9,7 @@ import {
   cafeSeats, cafeTables, fuelPumps, goalFrames, parkingLayout, shelterParts, type BlockGround,
 } from './blocks';
 import { publicFacade } from './facades';
+import { motelGround, motelId, motelPaint, motelStairs, motelUmbrellas, motelUpper } from './motel';
 import { geometry } from './parkView';
 import { buildPlane } from './planeView';
 import { buildLabels } from './labelsView';
@@ -60,15 +62,20 @@ export function buildBlocks(scene: Scene) {
   }
 
   const labels: (WallBox & { label: string; background?: string; doubleSided?: boolean })[] = [];
+  const motelSurfaces = geometry();
 
   for (const building of blockBuildings) {
     const { id, height } = building;
     const { wallColor, roofColor, details, signs } = publicFacade(building);
     for (const wall of building.walls) {
       const roof = wall.y === height;
-      solid(roof ? id : `${id}-shell`, wall, roof ? roofColor : wallColor, !roof);
+      if (id === motelId && !roof) motelSurfaces.box(wall, wallColor);
+      else solid(roof ? id : `${id}-shell`, wall, roof ? roofColor : wallColor, !roof);
     }
-    for (const detail of details) solid(`${id}-facade`, detail, detail.color);
+    for (const detail of details) {
+      if (id === motelId) motelSurfaces.box(detail, detail.color);
+      else solid(`${id}-facade`, detail, detail.color);
+    }
     labels.push(...signs);
   }
 
@@ -130,6 +137,31 @@ export function buildBlocks(scene: Scene) {
     for (const y of [0.76, 1.02]) patio.box(box(0, y, -0.34, 0.76, 0.12, 0.08), red);
   }
   patio.finish(scene, 'town-jetts-terrace-furniture');
+  const motel = blockBuildings.find(building => building.id === motelId)!;
+  const motelBox = localBox(motel);
+  for (const [index, { x, z }] of motelUmbrellas.entries()) {
+    const color = index === 0 ? '#B7D3DA' : '#D4D9BF';
+    const table = motelBox(x, motelGround, z, 0, 0, 0);
+    motelSurfaces.cylinder(table.x, table.y, table.z, 0.74, 0.74, 0.11, '#45443F', 12);
+    motelSurfaces.cylinder(table.x, table.y + 0.11, table.z, 0.09, 0.09, 2.44, '#63574B', 8);
+    motelSurfaces.cylinder(table.x, table.y + 0.76, table.z, 1.38, 1.38, 0.08, '#F0EADF', 12);
+    motelSurfaces.cylinder(table.x, table.y + 2.29, table.z, 2.7, 0.13, 0.58, color, 8);
+  }
+  const { x: stairX, width: stairWidth, from, to } = motelStairs;
+  for (const side of [-1, 1]) {
+    const x = stairX + side * (stairWidth / 2 + 0.035);
+    const low = motelBox(x, motelGround, from, 0, 0, 0);
+    const high = motelBox(x, motelUpper, to, 0, 0, 0);
+    for (const y of [0.46, 0.92]) {
+      motelSurfaces.beam(new Vector3(low.x, low.y + y, low.z), new Vector3(high.x, high.y + y, high.z),
+        0.085, 0.085, motelPaint.guard, 8);
+    }
+    for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
+      const rise = motelGround + (motelUpper - motelGround) * fraction;
+      motelSurfaces.box(motelBox(x, rise, from + (to - from) * fraction, 0.095, 0.97, 0.095), motelPaint.guard);
+    }
+  }
+  motelSurfaces.finish(scene, 'town-motel-surfaces');
   for (const pump of fuelPumps) {
     const box = localBox(pump);
     solid('fuel-base', box(0, 0, 0, 1.28, 0.22, 0.92), '#506473');

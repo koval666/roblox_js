@@ -54,6 +54,45 @@ function buildProp(scene: Scene, { kind, bounds, cabinet }: PublicProp, part: Pa
   }
 
   switch (kind) {
+    case 'motelCounter':
+      part('#514641', 0, 0.04, 0, w - 0.12, h - 0.14, d - 0.08);
+      part('#DDD0BB', 0, h - 0.1, 0, w, 0.1, d);
+      for (const x of [-1.24, -0.62, 0, 0.62, 1.24]) part('#66534B', x, 0.27, 0.39, 0.035, 0.76, 0.045);
+      monitor(-0.78, h, -0.1);
+      plant(1.18, h, -0.1, true);
+      break;
+    case 'motelBath':
+      part('#6E5040', 0, 0, 0, w, 0.2, d);
+      part('#88705A', 0, 0.2, 0, w - 0.24, 0.16, d - 0.23);
+      part('#596D67', 0, 0.39, 0, w - 0.63, 0.06, d - 0.65);
+      part('#829994', 0, 0.447, 0, w - 0.72, 0.025, d - 0.67);
+      for (const side of [-1, 1]) {
+        part('#997B61', side * (w / 2 - 0.25), 0.35, 0, 0.25, h - 0.35, d - 0.27);
+        part('#997B61', 0, 0.35, side * (d / 2 - 0.24), w - 0.75, h - 0.35, 0.21);
+        part('#A0B4AD', side * 0.42, 0.472, side * 0.16, 0.19, 0.007, 0.09);
+      }
+      break;
+    case 'motelBed':
+      part('#A98767', 0, 0, 0, w - 0.08, 0.44, d - 0.06);
+      part(chalk, 0, 0.44, 0, w - 0.12, 0.15, d - 0.1);
+      part('#8C6852', 0, 0.59, 0.25, w - 0.12, 0.055, d - 0.64);
+      part('#9D795C', 0, 0.16, -d / 2 + 0.08, w, h - 0.16, 0.15);
+      for (const side of [-1, 1]) part(chalk, side * w * 0.23, 0.59, -d * 0.32, w * 0.39, 0.085, 0.39);
+      break;
+    case 'motelSofa':
+      part('#D5C6AA', 0, 0.13, 0, w, 0.44, d - 0.1);
+      part(chalk, 0, 0.5, -d / 2 + 0.1, w - 0.13, h - 0.5, 0.19);
+      for (const side of [-1, 1]) {
+        part('#EAE0CB', side * (w / 2 - 0.09), 0.52, 0.04, 0.18, 0.28, d - 0.07);
+        part(chalk, side * w / 4, 0.56, 0.09, w / 2 - 0.18, 0.08, d - 0.32);
+      }
+      break;
+    case 'motelTv':
+      part(chalk, 0, 0, 0, w, 0.53, d);
+      part('#D6CDBD', 0, 0.42, 0.03, w - 0.08, 0.13, d - 0.04);
+      part(black, 0, 0.73, -0.04, w - 0.24, h - 0.73, 0.09);
+      part('#363B42', 0, 0.78, 0.011, w - 0.36, h - 0.85, 0.018);
+      break;
     case 'cinemaScreen':
       part(black, 0, 0, -0.025, w, h, d - 0.05);
       part(chalk, 0, 0.86, d / 2 - 0.045, w - 0.66, 1.91, 0.045);
@@ -144,14 +183,16 @@ function buildProp(scene: Scene, { kind, bounds, cabinet }: PublicProp, part: Pa
       }
       break;
     case 'desk':
+    case 'schoolDesk':
     case 'computer':
     case 'artDesk':
     case 'labBench': {
       const lab = kind === 'labBench';
-      const level = kind === 'desk' ? h : 0.79;
+      const classroom = kind === 'schoolDesk';
+      const level = kind === 'desk' || classroom ? h : 0.79;
       legs(steel, level - 0.07);
-      part(lab ? slate : oak, 0, level - 0.08, 0, w, 0.08, d);
-      part(lab ? metal : walnut, 0, level - 0.31, -d * 0.25, w - 0.14, 0.24, 0.06);
+      part(lab ? slate : classroom ? chalk : oak, 0, level - 0.08, 0, w, 0.08, d);
+      part(lab || classroom ? metal : walnut, 0, level - 0.31, -d * 0.25, w - 0.14, 0.24, 0.06);
       if (kind === 'computer') {
         monitor(w * 0.16, level, -0.17);
         part(black, w * 0.16, level, 0.17, 0.39, 0.035, 0.14);
@@ -183,6 +224,11 @@ function buildProp(scene: Scene, { kind, bounds, cabinet }: PublicProp, part: Pa
       if (clinic) plant(w * 0.35, 1.14, 0.14, true);
       break;
     }
+    case 'whiteboard':
+      part(steel, 0, 1.08, -0.025, w, h - 1.08, 0.075);
+      part('#F8F7F4', 0, 1.13, 0.019, w - 0.09, h - 1.22, 0.018);
+      part(metal, 0, 1.085, 0.04, w, 0.035, d - 0.06);
+      break;
     case 'blackboard':
       part(walnut, 0, 0.94, 0, w, h - 0.94, 0.12);
       part('#466765', 0, 0.985, 0.065, w - 0.09, h - 1.04, 0.023);

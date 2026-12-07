@@ -1,4 +1,5 @@
 import { blockUpperRooms, type BlockBuilding } from './blocks';
+import { motelFacade, motelId } from './motel';
 import { isVehicleEntrance } from './publicDoors';
 import { localBox, type WallBox } from './structures';
 
@@ -44,6 +45,7 @@ type Detail = WallBox & { color: string };
 type Sign = WallBox & { label: string; background: string; doubleSided?: boolean };
 
 export function publicFacade(building: BlockBuilding) {
+  if (building.id === motelId) return motelFacade(building.label);
   const { width, height, depth, entrances, id } = building;
   const front = -depth / 2;
   const box = localBox(building);
@@ -215,17 +217,47 @@ export function publicFacade(building: BlockBuilding) {
       border(height - 0.27, 0.22, stone);
       break;
     }
-    case 'town-fire':
-    case 'town-greasy-gary': {
-      const fire = id === 'town-fire';
-      wallColor = fire ? brick : snow;
-      trim = fire ? snow : coral;
-      roofColor = fire ? ink : coral;
+    case 'town-fire': {
+      wallColor = stone;
       border(4.33, 0.24, coral, 0.79);
-      border(height - 0.22, 0.25, fire ? brick : coral, 0.26);
+      border(height - 0.22, 0.25, shade, 0.26);
+      windows(-6.5, 6.5, 5.15, 1.13, 3.4, 0.32, snow);
+      sign(-0.7, 6.35, width - 3.2, 0.49, coral);
+
+      const bays = entrances.filter(entry => isVehicleEntrance(entry.id));
+      for (const { offset, width, height } of bays) {
+        // Открытые полотна лежат горизонтально на направляющих под перекрытием.
+        const length = height - 0.12;
+        const bottom = height - 0.08;
+        details.push({ ...box(offset, bottom, front + length / 2 + 0.16, width - 0.14, 0.08, length), color: coral });
+        for (const side of [-1, 1]) {
+          details.push({ ...box(offset + side * (width / 2 - 0.035), bottom - 0.025, front + length / 2 + 0.16,
+            0.07, 0.11, length + 0.14), color: slate });
+        }
+        for (const row of [0.8, 1.45]) {
+          for (const pane of [-1, 0, 1]) {
+            details.push({ ...box(offset + pane * width / 3, bottom - 0.016, front + row,
+              width / 3 - 0.23, 0.018, 0.27), color: glass });
+          }
+        }
+      }
+      const [left, right] = bays;
+      const pierLeft = left.offset + left.width / 2;
+      const pierRight = right.offset - right.width / 2;
+      const pier = (pierLeft + pierRight) / 2;
+      for (let y = 0.22; y < left.height; y += 0.22) {
+        panel(pier, y, pierRight - pierLeft, 0.018, shade, 0.013);
+      }
+      break;
+    }
+    case 'town-greasy-gary': {
+      wallColor = snow;
+      trim = coral;
+      roofColor = coral;
+      border(4.33, 0.24, coral, 0.79);
+      border(height - 0.22, 0.25, coral, 0.26);
       shopfront(1.1, 1.64, 3.0, trim);
-      if (fire) windows(-6.5, 6.5, 5.15, 1.13, 3.4, 0.32, snow);
-      sign(-0.7, fire ? 6.35 : 4.79, width - 3.2, fire ? 0.49 : 0.74, fire ? brick : ink);
+      sign(-0.7, 4.79, width - 3.2, 0.74, ink);
       break;
     }
     case 'town-grocery': // C4: тёмные переплёты и бирюзовые стойки, в том числе за углом.
@@ -277,20 +309,6 @@ export function publicFacade(building: BlockBuilding) {
         sideWindows(side, 0.53, 2.57, 3.24, snow, shade, 0.59, depth - 3.2);
         sidePanel(side)(-1.3, 3.23, depth - 3.47, 0.24, leaf, 0.42);
       }
-      break;
-    case 'town-motel':
-      wallColor = sand;
-      trim = snow;
-      roofColor = brick;
-      border(3.25, 0.28, snow, 0.99);
-      border(height - 0.29, 0.35, brick, 0.32);
-      shopfront(0.94, 1.59, 3.5, snow);
-      for (const entry of entrances) {
-        window(entry.offset, 4.12, 2.85, 1.76, snow);
-        panel(entry.offset, 3.75, 3.75, 0.13, slate, 0.51);
-        panel(entry.offset, 3.42, 3.85, 0.1, snow, 0.66);
-      }
-      sign(width / 2 - 1.25, 3.65, 1.78, 2.54, brick, building.label, 0.36);
       break;
     case 'town-food-mart':
       wallColor = snow;
@@ -377,12 +395,13 @@ export function publicFacade(building: BlockBuilding) {
     const { offset, width, height } = entry;
     const vehicle = isVehicleEntrance(entry.id);
     const jamb = vehicle ? 0.18 : 0.09;
+    const frame = id === 'town-fire' && vehicle ? coral : trim;
     if (!vehicle) {
       details.push({ ...box(offset, 0.032, front - 0.21, width, 0.009, 0.74), color: stone });
     }
-    panel(offset, height, width + jamb * 2, jamb, trim, 0.12);
+    panel(offset, height, width + jamb * 2, jamb, frame, 0.12);
     for (const side of [-1, 1]) {
-      panel(offset + side * (width + jamb) / 2, 0, jamb, height, trim, 0.12);
+      panel(offset + side * (width + jamb) / 2, 0, jamb, height, frame, 0.12);
     }
   }
 

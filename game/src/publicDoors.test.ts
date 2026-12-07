@@ -104,12 +104,12 @@ test('из школьного спортзала можно выйти прям�
   for (const point of [exit.approach, inside, inGym, hall, main.approach]) go(point);
 });
 
-test('пять въездов остаются открытыми независимо от пешеходных дверей', () => {
+test('гаражные въезды остаются открытыми независимо от пешеходных дверей', () => {
   const doors = createPublicDoors();
   const walls = [...blockWalls, ...doors.map(door => door.collider)];
   const bays = entrances.filter(entry => !doors.some(door => door.id === entry.id));
   expect(bays.map(entry => entry.id)).toEqual([
-    'town-hospital-ambulance', 'town-fire-engine', 'town-greasy-gary-garage',
+    'town-hospital-ambulance', 'town-fire-engine', 'town-fire-engine-2', 'town-greasy-gary-garage',
     'town-frank-showroom', 'airport-hangar-apron',
   ]);
   for (const { id, at, approach } of bays) {

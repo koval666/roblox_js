@@ -21,7 +21,7 @@ export function buildDoors(scene: Scene, doors: readonly Door[]): () => void {
   handle.specularColor = Color3.FromHexString('#D2BB90').scale(0.32);
   let publicPaint: StandardMaterial | undefined;
 
-  const leaves = doors.map(door => {
+  const leaves = doors.flatMap(door => door.secondLeaf ? [door, door.secondLeaf] : [door]).map(door => {
     const { width, height, depth } = door.collider;
     const name = `${door.id}-door`;
     const leaf = new TransformNode(name, scene);

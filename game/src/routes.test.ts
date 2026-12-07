@@ -3,6 +3,7 @@ import { blockBuildings, blockGround } from './blocks';
 import { supportHeight } from './collision';
 import { createWorld } from './game';
 import { islandPoint, islandSpawn } from './island';
+import { isVehicleEntrance } from './publicDoors';
 import { roadNodes, roads, type Road } from './roads';
 import { localBox } from './structures';
 import { canDriveOnIsland, walkAndSwim } from './swim';
@@ -14,6 +15,8 @@ const p = (x: number, z: number) => ({ x, z });
 const world = createWorld('island');
 const van = createVehicles().find(vehicle => vehicle.id === 'van-west')!;
 const cross = roadNodes['town-cross'];
+const fireBays = blockBuildings.find(({ id }) => id === 'town-fire')!.entrances
+  .filter(({ id }) => isVehicleEntrance(id));
 
 // В расчёт входят все препятствия собранной карты в пределах отрезка с запасом
 // на габариты фургона. Дальние кварталы не нужно проверять на каждом подшаге.
@@ -113,7 +116,8 @@ test('M04-06: от тротуаров к остановкам, от парков
 
 test.each([
   ['M04-02 полиция', 27, 31.5, 12, 31.5], ['M04-02 скорая', 27, 69, 15, 69],
-  ['M04-02 пожарная часть', 27, 88.5, 39, 88.5], ['M04-03 мотель', -23.5, -16, -23.5, -28.5],
+  ...fireBays.map(({ id, at }) => [`M04-02 ${id}`, 27, at.z, 41.25, at.z] as const),
+  ['M04-03 мотель', -23.5, -16, -23.5, -28.5],
   ['M04-04 колонки', 81.25, -16, 81.25, -31.5], ['M04-04 мастерская', 86.5, -16, 86.5, -1],
   ['M04-05 ТЦ', 27, -62, 45, -62], ['M04-05 терминал', 16, -74, 16, -91.5],
   ['M04-07 площадки', -98, -80, -120, -80], ['M04-09 конюшни', 27, 116, 48, 116],

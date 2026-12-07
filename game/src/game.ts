@@ -16,10 +16,13 @@ import { createPrisonDoors, prisonSeats, prisonWalls } from './prison';
 import { attic, atticDestinationClear, atticEntry, atticExit, bunkClimb, onUpperBunk, policeCellWalls, useAtticPassage } from './attic';
 import { bunkerWalls, createBunker, updateBunker } from './bunker';
 import { cemeteryCoffin, cemeteryExit, cemeteryLanding, cemeteryWalls, entersCemetery } from './cemetery';
+import { createHospitalDoors, deskButton, panelReturn, stoolButton, storeroom, useHospitalPassage, xrayEntry, type HospitalRoom } from './hospital';
 import { createPlaneDoor, createPlaneGalley, planeSeats } from './plane';
+import { advanceFirePole, firePole, firePoleClear, startFirePole } from './firePole';
 import { createPublicDoors } from './publicDoors';
-import { publicInteriorWalls } from './publicRooms';
+import { publicInteriors, publicInteriorWalls } from './publicRooms';
 import { createPublicFurniture } from './publicFurniture';
+import { createSchoolStageSwitch, schoolAuditoriumId, schoolStageSwitchId } from './school';
 import { junctionWalls } from './junctions';
 import { ladders, landingClear, roofWalls } from './roofs';
 import { advanceRide, stations, usePassage, type MetroState } from './metro';
@@ -34,7 +37,7 @@ import { createHelicopters, enterHelicopter, helicopterTarget, leaveHelicopter, 
 import { fly, resetFlight } from './flight';
 import { parkVehicle } from './vehicleMotion';
 import { walkAndSwim, walkSpeed } from './swim';
-import { houseCeiling, houseFloor, houseLevels, houseWalls, localBox, type WallBox } from './structures';
+import { homeTerrace, houseCeiling, houseFloor, houseLevels, houseWalls, localBox, type WallBox } from './structures';
 
 const initialPitch = 0.22;
 const jumpSpeed = 6.6;
@@ -49,7 +52,9 @@ export function createWorld(location: 'street' | 'island' = 'street') {
       return [{ ...object, surface: object.type === 'slope' ? 'slope' : 'flat' }];
     }
     const { slabs, steps, rails } = houseLevels(object);
+    const terrace = homeTerrace(object);
     return [...houseWalls(object), ...homePartitions(object), ...garageParts(object),
+      ...(terrace ? [terrace.floor, ...terrace.rails] : []),
       houseFloor(object), houseCeiling(object), ...slabs, ...steps, ...rails];
   });
   if (island) walls.push(...islandWalls, ...terrainWalls, ...parkWalls, ...blockWalls,
@@ -59,7 +64,8 @@ export function createWorld(location: 'street' | 'island' = 'street') {
   if (bunker) walls.push(...bunkerWalls, bunker.panel);
   const houses = map.objects.filter(object => object.type === 'house');
   const doors = houses.map(createDoor);
-  if (island) doors.push(...createPublicDoors(), createPlaneDoor(), ...createPrisonDoors());
+  if (island) doors.push(...createPublicDoors(), ...createHospitalDoors(), createPlaneDoor(), ...createPrisonDoors());
+  for (const door of doors) if (door.secondLeaf) walls.push(door.secondLeaf.collider);
   const vehicles = createVehicles(location);
   const helicopters = island ? createHelicopters() : [];
   walls.push(...helicopters.map(h => h.collider));
@@ -73,6 +79,11 @@ export function createWorld(location: 'street' | 'island' = 'street') {
       lamp: box(x, 2.18, z + 0.17, 0.58, 0.32, 0.32),
     };
   });
+  if (island) {
+    const auditorium = publicInteriors.find(({ building }) => building.id === 'town-school')!.rooms
+      .find(({ id }) => id === schoolAuditoriumId)!;
+    switches.push(createSchoolStageSwitch(auditorium.bounds));
+  }
   const places = houses.filter(h => h.id === 'peach').flatMap(createRestPlaces);
   const tables = houses.filter(h => h.id === 'peach').map(createCarrySet);
   if (island) tables.push(createPlaneGalley());
@@ -98,12 +109,14 @@ export function createWorld(location: 'street' | 'island' = 'street') {
     chaseCamera: createChaseCamera(),
     carExitRequested: false,
     exitBlocked: false,
+    poleTime: undefined as number | undefined,
     metro: {} as MetroState,
     attic: false,
     bunker,
     cemetery: false,
+    hospitalRoom: undefined as HospitalRoom | undefined,
     targets: [...doors, ...switches, ...places, ...fixedSeats, ...vehicles, ...helicopters.map(helicopterTarget), ...(island ? ladders : []),
-      ...(island ? [...stations.map(station => station.down), bunkClimb] : []),
+      ...(island ? [firePole.target, ...stations.map(station => station.down), bunkClimb, xrayEntry] : []),
       ...tables.flatMap(t => t.items), ...cabinets.flatMap(c => c.targets)],
     walls,
     surfaces: walls.filter(wall => wall.surface),
@@ -139,9 +152,11 @@ function safeSpawn(world: World) {
 
 export function resetPlayer(world: World) {
   world.resets++;
+  world.poleTime = undefined;
   world.metro = {};
   world.attic = false;
   world.cemetery = false;
+  world.hospitalRoom = undefined;
   if (world.driving) parkVehicle(world.driving, world.surfaces);
   world.driving = undefined;
   world.carExitRequested = false;
@@ -154,9 +169,13 @@ export function resetPlayer(world: World) {
   world.pitch = initialPitch;
 }
 
+export function enclosedArea(world: World) {
+  return world.metro.station ?? world.hospitalRoom ?? (world.attic ? attic : world.cemetery ? cemeteryCoffin : undefined);
+}
+
 function outside(world: World) {
   const { x, y, z } = world.player;
-  const floor = world.metro.station?.y ?? (world.attic ? attic.y : world.cemetery ? cemeteryCoffin.y : 0);
+  const floor = enclosedArea(world)?.y ?? 0;
   return !Number.isFinite(x + y + z) || y < floor - 0.1
     || Math.max(Math.abs(x), y, Math.abs(z)) > world.groundSize / 2;
 }
@@ -164,11 +183,15 @@ function outside(world: World) {
 export function currentTarget(world: World) {
   if (world.piloting) return world.piloting;
   if (world.driving) return world.driving;
-  if (world.metro.ride) return;
+  if (world.metro.ride || world.poleTime !== undefined) return;
   if (world.player.rest) return world.player.rest;
   const player = { ...world.player, yaw: world.yaw };
   if (world.attic) return player.grounded ? findInteraction(player, [atticExit], attic.walls) : undefined;
   if (world.cemetery) return player.grounded ? findInteraction(player, [cemeteryExit], cemeteryCoffin.walls) : undefined;
+  if (world.hospitalRoom) {
+    const actions = world.hospitalRoom === storeroom ? [panelReturn, deskButton] : [stoolButton];
+    return player.grounded ? findInteraction(player, actions, world.hospitalRoom.walls) : undefined;
+  }
   const station = world.metro.station;
   if (station) {
     if (!world.player.grounded) return;
@@ -180,7 +203,8 @@ export function currentTarget(world: World) {
   const target = findInteraction(player, targets, world.walls);
   if ((!player.grounded || player.swimming)
     && (target?.kind === 'vehicle' || target?.kind === 'chair' || target?.kind === 'bed'
-      || target?.kind === 'ladder' || target?.kind === 'metro' || target?.kind === 'attic' || target?.kind === 'helicopter')) return;
+      || target?.kind === 'ladder' || target?.kind === 'metro' || target?.kind === 'hospital'
+      || target?.kind === 'attic' || target?.kind === 'helicopter' || target?.kind === 'firePole')) return;
   return target?.kind === 'helicopter' ? target.helicopter : target;
 }
 
@@ -188,8 +212,10 @@ export function actionLabel(target: NonNullable<ReturnType<typeof currentTarget>
   const { player } = world;
   if (player.rest) return 'Встать';
   switch (target.kind) {
+    case 'firePole': return firePoleClear(world) ? 'Спуститься по шесту' : 'Спуск перекрыт';
     case 'attic': return atticDestinationClear(world, target) ? target.label : 'Выход перекрыт';
     case 'cemetery': return cemeteryLanding(world) ? target.label : 'Выход перекрыт';
+    case 'hospital': return target.label;
     case 'metro':
       if (!world.metro.station) return 'Спуститься в метро';
       return world.metro.station.exits.some(at => landingClear(at, world.walls)) ? 'На улицу' : 'Выход перекрыт';
@@ -206,7 +232,10 @@ export function actionLabel(target: NonNullable<ReturnType<typeof currentTarget>
       if (world.carExitRequested) return target.airborne ? 'Ждём посадки…' : 'Торможение…';
       if (target.airborne || target.speed !== 0) return 'Удерживайте, чтобы выйти';
       return world.exitBlocked ? 'Выход перекрыт' : 'Выйти';
-    case 'switch': return target.on ? 'Выключить свет' : 'Включить свет';
+    case 'switch': {
+      const label = target.on ? 'Выключить свет' : 'Включить свет';
+      return target.id === schoolStageSwitchId ? `${label} сцены` : label;
+    }
     case 'chair': return 'Сесть';
     case 'bed': return 'Лечь';
     case 'cupboard': return target.isOpen ? 'Закрыть шкаф' : 'Открыть шкаф';
@@ -244,7 +273,9 @@ export function step(world: World, actions: Actions, seconds: number) {
     const target = currentTarget(world);
     if (!target) break;
     switch (target.kind) {
+      case 'firePole': return startFirePole(world);
       case 'attic': return useAtticPassage(world, target);
+      case 'hospital': return useHospitalPassage(world, target);
       case 'cemetery': {
         const landing = cemeteryLanding(world);
         if (!landing) return;
@@ -298,6 +329,7 @@ export function step(world: World, actions: Actions, seconds: number) {
   if (world.driving !== previousCar) return;
   // На нижнем пределе камера остаётся над землёй, на верхнем виден горизонтальный курс.
   world.pitch = Math.max(-0.08, Math.min(1.25, world.pitch + actions.tilt));
+  if (world.poleTime !== undefined) return advanceFirePole(world, seconds);
   if (world.piloting || world.driving) {
     if (world.piloting) fly(world, actions.moveX, actions.moveZ, actions.lift ?? 0, seconds);
     else {
@@ -318,7 +350,7 @@ export function step(world: World, actions: Actions, seconds: number) {
   }
   const speed = actions.run ? 7 : walkSpeed;
   const distance = speed * seconds;
-  const area = world.metro.station ?? (world.attic ? attic : world.cemetery ? cemeteryCoffin : undefined);
+  const area = enclosedArea(world);
   const { walls, surfaces } = area ?? walkingObstacles(world, distance);
   const next = !area && world.location === 'island'
     ? walkAndSwim(player, moveX, moveZ, walls, surfaces, seconds, speed)

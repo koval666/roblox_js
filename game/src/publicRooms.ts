@@ -1,6 +1,9 @@
 import { blockBuildings, blockUpperRooms, type BlockBuilding } from './blocks';
+import { firePole, firePoleOpening } from './firePole';
+import { motelId, motelParts, motelRooms } from './motel';
 import { isVehicleEntrance } from './publicDoors';
 import { localBox, type WallBox } from './structures';
+import { schoolAuditoriumId, schoolStage, schoolStageDeckColor } from './school';
 
 type RoomSpec = readonly [suffix: string, label: string, depthShare?: number];
 type FloorPlan = {
@@ -27,8 +30,9 @@ export type PublicRoom = {
 };
 
 type InteriorPart = {
-  kind: 'floor' | 'wall' | 'trim' | 'step' | 'guard' | 'finish' | 'stairStop';
+  kind: 'floor' | 'wall' | 'trim' | 'step' | 'guard' | 'finish' | 'stairStop' | 'pole' | 'poleGuard';
   bounds: WallBox;
+  color?: string;
 };
 
 type PublicInterior = {
@@ -66,12 +70,13 @@ const plans: Record<string, BuildingPlan> = {
   'town-hospital': {
     ground: {
       entry: ['reception', 'Приёмная'], hall: 'center', entryDepth: 6.4,
-      left: [['emergency', 'Неотложная помощь']], right: [['examination', 'Смотровая']],
+      left: [['emergency', 'Неотложная помощь'], ['xray', 'Рентген и МРТ']],
+      right: [['wards', 'Палаты'], ['operating-room', 'Операционная']],
     },
     upper: {
       elevation: 4.4, entry: ['landing', 'Холл второго этажа'], hall: 'center',
-      left: [['wards', 'Палаты'], ['treatment', 'Процедурная']],
-      right: [['nurses', 'Пост медсестры', 5], ['operating-room', 'Операционная', 4.15], ['laboratory', 'Лаборатория', 3.82]],
+      left: [['examination', 'Смотровая'], ['treatment', 'Процедурная']],
+      right: [['nurses', 'Пост медсестры'], ['laboratory', 'Лаборатория']],
     },
   },
   'town-school': {
@@ -82,7 +87,8 @@ const plans: Record<string, BuildingPlan> = {
     },
     upper: {
       elevation: 3.7, entry: ['gallery', 'Школьная галерея'], hall: 'center',
-      left: [['study', 'Учебный кабинет'], ['cafeteria', 'Столовая']], right: [['staff', 'Учительская']],
+      left: [['study', 'English'], ['cafeteria', 'Столовая']],
+      right: [['staff', 'Учительская', 0.85], ['janitor', 'Janitor', 0.65], [schoolAuditoriumId, 'Auditorium', 1.55]],
     },
   },
   'town-hall': {
@@ -101,7 +107,7 @@ const plans: Record<string, BuildingPlan> = {
       left: [['equipment', 'Снаряжение'], ['maintenance', 'Мастерская']],
     },
     upper: {
-      elevation: 4.4, entry: ['landing', 'Дежурный этаж'],
+      elevation: firePoleOpening.elevation, entry: ['landing', 'Дежурный этаж'], entryDepth: 5.95,
       behind: [['watch', 'Пост дежурного'], ['staff', 'Комната отдыха']],
     },
   },
@@ -109,18 +115,6 @@ const plans: Record<string, BuildingPlan> = {
     ground: {
       entry: ['dining', 'Обеденный зал'], hall: 'center',
       left: [['kitchen', 'Кухня']], right: [['service', 'Выдача заказов']],
-    },
-  },
-  'town-motel': {
-    ground: {
-      entry: ['lobby', 'Стойка регистрации'], hall: 'center',
-      left: [['room-1', 'Номер 1'], ['room-2', 'Номер 2']],
-      right: [['room-3', 'Номер 3'], ['room-4', 'Номер 4']],
-    },
-    upper: {
-      elevation: 3.6, entry: ['landing', 'Холл второго этажа'], hall: 'center',
-      left: [['room-5', 'Номер 5'], ['room-6', 'Номер 6']],
-      right: [['room-7', 'Номер 7'], ['room-8', 'Номер 8']],
     },
   },
   'town-grocery': {
@@ -230,6 +224,7 @@ const partition = 0.14;
 const doorHeight = 2.4;
 
 function createInterior(building: BlockBuilding): PublicInterior {
+  if (building.id === motelId) return { building, rooms: motelRooms, parts: motelParts };
   const interior: PublicInterior = { building, rooms: [], parts: [] };
   const box = localBox(building);
   const area: Area = {
@@ -249,8 +244,27 @@ function createInterior(building: BlockBuilding): PublicInterior {
   }
 
   function cover(kind: 'floor' | 'finish', rect: Area, y: number, thickness: number) {
-    add(kind, (rect.left + rect.right) / 2, y - thickness, (rect.front + rect.back) / 2,
-      rect.right - rect.left, thickness, rect.back - rect.front, kind === 'floor' ? 'flat' : undefined);
+    function fill(left: number, right: number, front: number, back: number) {
+      add(kind, (left + right) / 2, y - thickness, (front + back) / 2,
+        right - left, thickness, back - front, kind === 'floor' ? 'flat' : undefined);
+    }
+    const { left, right, front, back } = rect;
+    const { x, z, radius, elevation } = firePoleOpening;
+    const atPole = building.id === firePole.buildingId && Math.abs(y - elevation) < 0.01
+      && x - radius > left && x + radius < right && z - radius > front && z + radius < back;
+    if (!atPole) return fill(left, right, front, back);
+
+    fill(left, right, front, z - radius);
+    fill(left, right, z + radius, back);
+    const rows = 24;
+    for (let i = 0; i < rows; i++) {
+      const start = -radius + i * 2 * radius / rows;
+      const end = -radius + (i + 1) * 2 * radius / rows;
+      const middle = (start + end) / 2;
+      const opening = Math.sqrt(radius ** 2 - middle ** 2);
+      fill(left, x - opening, z + start, z + end);
+      fill(x + opening, right, z + start, z + end);
+    }
   }
 
   function room([suffix, label]: RoomSpec, rect: Area, y: number, ceiling: number, doorway?: WallBox) {
@@ -357,7 +371,9 @@ function createInterior(building: BlockBuilding): PublicInterior {
     cover('floor', { ...area, left: edge, front: end }, elevation, slab);
     const inner = edge + 0.06;
     stairs(inner, right, start, end, ground, elevation);
-    add('wall', edge, ground, (start + end) / 2, 0.12, elevation + 0.9 - ground, end - start);
+    const school = building.id === 'town-school';
+    add('wall', edge, ground, (start + end) / 2, 0.12, elevation + (school ? 0 : 0.9) - ground, end - start);
+    if (school) add('guard', edge, elevation, (start + end) / 2, 0.12, 0.9, end - start);
     add('guard', (inner + right) / 2, elevation, start, right - inner, 0.9, 0.1);
     // Снизу игрок упирается в торец марша. Его поверхность уже есть у последней ступени.
     add('stairStop', (inner + right) / 2, ground, end - 0.06, right - inner, elevation - ground - 1, 0.12);
@@ -394,6 +410,12 @@ function createInterior(building: BlockBuilding): PublicInterior {
   if (building.id === 'airport-tower') tower();
   else if (plan.upper) upstairs({ ground: plan.ground, upper: plan.upper });
   else floor(plan.ground, area, ground, building.height);
+  if (building.id === firePole.buildingId) {
+    interior.parts.push({ kind: 'pole', bounds: firePole.pole },
+      ...firePole.guards.map(bounds => ({ kind: 'poleGuard' as const, bounds })));
+  }
+  const auditorium = interior.rooms.find(({ id }) => id === schoolAuditoriumId);
+  if (auditorium) interior.parts.push({ kind: 'floor', bounds: schoolStage(auditorium.bounds), color: schoolStageDeckColor });
   return interior;
 }
 

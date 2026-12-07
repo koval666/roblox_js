@@ -9,7 +9,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { GameMap, House, MapObject } from './map';
 import { garageParts, homePartitions } from './homes';
-import { houseCeiling, houseFloor, houseLevels, houseWalls, roofProfile, slopeRun, type WallBox } from './structures';
+import { homeTerrace, houseCeiling, houseFloor, houseLevels, houseWalls, roofProfile, slopeRun, type WallBox } from './structures';
 
 type Road = Extract<MapObject, { type: 'road' }>;
 type Sidewalk = Extract<MapObject, { type: 'sidewalk' }>;
@@ -171,6 +171,55 @@ function buildLevels(draw: StreetGeometry, house: House) {
   for (const rail of rails) part(rail, '#386475');
 }
 
+function buildTerrace(add: AddDetail, house: House) {
+  const terrace = homeTerrace({ ...house, x: 0, y: 0, z: 0, yaw: 0 });
+  if (!terrace) return;
+  const { opening, floor, rails } = terrace;
+  const floorWidth = floor.width - house.wallThickness;
+  const floorX = opening.x - floorWidth / 2;
+  const grout = '#D5C9B5';
+  const metal = '#3A3936';
+  add(grout, floorX, floor.y + (floor.height - 0.012) / 2, floor.z, floorWidth, floor.height - 0.012, floor.depth);
+  for (let col = 0; col < 3; col++) {
+    for (let row = 0; row < 5; row++) {
+      const width = floorWidth / 3;
+      const depth = floor.depth / 5;
+      add((col + row) % 2 ? '#EFE6D7' : '#E8E0D2',
+        floorX + (col - 1) * width, opening.y - 0.006, floor.z + (row - 2) * depth,
+        width - 0.016, 0.012, depth - 0.016);
+    }
+  }
+
+  for (const rail of rails) {
+    const { x, y, z, width, height, depth } = rail;
+    const alongZ = depth > width;
+    const span = alongZ ? depth : width;
+    const base = 0.61;
+    add('#E7D3B9', x, y + base / 2, z, width, base, depth);
+    add('#F3E4CD', x, y + base + 0.025, z, width, 0.05, depth);
+    add(metal, x - (alongZ ? 0 : 0.035), y + height - 0.035, z, alongZ ? 0.13 : width + 0.07, 0.07,
+      alongZ ? depth : 0.13);
+    const posts = Math.ceil(span / 1.15);
+    for (let i = 0; i < posts; i++) {
+      const offset = ((i + 0.5) / posts - 0.5) * span;
+      add(metal, x + (alongZ ? 0 : offset), y + (base + height) / 2, z + (alongZ ? offset : 0),
+        0.09, height - base, 0.09);
+    }
+  }
+
+  const { x, y, z, width, height } = opening;
+  const frame = 0.085;
+  add('#E3D6C3', x + house.wallThickness / 2 - 0.008, y + 0.005, z,
+    house.wallThickness + 0.016, 0.01, width);
+  for (const side of [-1, 1]) {
+    add(metal, x - 0.025, y + height / 2, z + side * (width + frame) / 2, 0.1, height, frame);
+    const lightZ = z + side * (width / 2 + 0.34);
+    add(metal, x - 0.06, y + 1.9, lightZ, 0.12, 0.44, 0.2);
+    add('#FFD599', x - 0.128, y + 1.9, lightZ, 0.024, 0.32, 0.14);
+  }
+  add(metal, x - 0.025, y + height + frame / 2, z, 0.1, frame, width + 2 * frame);
+}
+
 function buildHouse(draw: StreetGeometry, house: House, sidewalks: Sidewalk[]) {
   const { id, width, height, depth, doorWidth, doorHeight, color } = house;
   const hip = house.roof === 'hip';
@@ -191,8 +240,10 @@ function buildHouse(draw: StreetGeometry, house: House, sidewalks: Sidewalk[]) {
     buildLevels(draw, house);
     for (const side of [-1, 1]) {
       add(trim, 0, height / 2 - 0.08, side * depth / 2, width + 0.12, 0.16, 0.12);
-      add(trim, side * width / 2, height / 2 - 0.08, 0, 0.12, 0.16, depth);
+      const sill = house.layout === 'double' && side === -1 ? 0.18 : 0.08;
+      add(trim, side * width / 2, height / 2 - sill, 0, 0.12, 0.16, depth);
     }
+    buildTerrace(add, house);
   }
   buildRoof(draw, house, root, hip);
 
@@ -216,7 +267,9 @@ function buildHouse(draw: StreetGeometry, house: House, sidewalks: Sidewalk[]) {
       buildWindow(draw.detail(facade), frontWindow, windowHeight, hip);
       if (side === 1 && house.layout === 'garage') continue;
       const lateral = draw.node('side-window', {
-        x: side * width / 2, y: windowY, z: 0, yaw: -side * Math.PI / 2,
+        x: side * width / 2, y: windowY,
+        z: house.layout === 'double' && level === 1 && side === -1 ? depth * 0.29 : 0,
+        yaw: -side * Math.PI / 2,
       }, root);
       buildWindow(draw.detail(lateral), Math.min(1.72, depth * 0.33), windowHeight, hip);
     }

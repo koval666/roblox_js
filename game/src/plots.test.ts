@@ -1,32 +1,45 @@
 import { expect, test } from 'vitest';
 import { createWorld, currentTarget, step } from './game';
+import { residentialHomes } from './homes';
 import { islandSurface, isletHome } from './island';
 import { plots, roadSurfaces } from './roads';
-import { localBox } from './structures';
+import { homeTerrace, localBox } from './structures';
 
-test('каждый жилой дом на суше, проезд и тротуар свободны', () => {
-  const world = createWorld('island');
+test('жилые дома и их террасы на суше, проезды и тротуары свободны', () => {
   const { asphalt, sidewalks, yellow, white } = roadSurfaces();
   const pavement = [...asphalt, ...sidewalks, ...yellow, ...white];
-  const homes = world.map.objects.filter(o => o.type === 'house').filter(o => o.layout);
-  expect(homes.map(h => h.id).sort()).toEqual([...plots, isletHome].map(p => p.id).sort());
+  const homes = residentialHomes([...plots, isletHome]);
   for (const home of homes) {
     const box = localBox(home);
     const right = home.width / 2 + (home.layout === 'garage' ? 5.6 : 0);
-    const a = box(-home.width / 2, 0, -home.depth / 2, 0, 0, 0);
-    const b = box(right, 0, home.depth / 2, 0, 0, 0);
-    const minX = Math.min(a.x, b.x), maxX = Math.max(a.x, b.x);
-    const minZ = Math.min(a.z, b.z), maxZ = Math.max(a.z, b.z);
-    for (const x of [minX, maxX]) for (const z of [minZ, maxZ]) {
-      expect(islandSurface({ x, z }), home.id).toBe(home.id === isletHome.id ? 'islet' : 'mainland');
+    const footprint = box((right - home.width / 2) / 2, 0, 0, right + home.width / 2, 0, home.depth);
+    const terrace = homeTerrace(home);
+    for (const part of [footprint, ...(terrace ? [terrace.floor] : [])]) {
+      const partBox = localBox(part);
+      const corners = [-1, 1].flatMap(side => [-1, 1].map(end =>
+        partBox(side * part.width / 2, 0, end * part.depth / 2, 0, 0, 0)));
+      for (const corner of corners) {
+        expect(islandSurface(corner), home.id).toBe(home.id === isletHome.id ? 'islet' : 'mainland');
+      }
+      const xs = corners.map(corner => corner.x);
+      const zs = corners.map(corner => corner.z);
+      const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+      expect(pavement.filter(rect => rect.minX < maxX && rect.maxX > minX
+        && rect.minZ < maxZ && rect.maxZ > minZ), home.id).toEqual([]);
     }
-    expect(pavement.filter(rect => rect.minX < maxX && rect.maxX > minX
-      && rect.minZ < maxZ && rect.maxZ > minZ), home.id).toEqual([]);
   }
 });
 
 test('от всех 22 подъездов можно войти через дверь и выйти обратно', () => {
   const world = createWorld('island');
+  const homes = world.map.objects.filter(o => o.type === 'house').filter(o => o.layout);
+  expect(homes.map(h => h.id).sort()).toEqual([...plots, isletHome].map(p => p.id).sort());
+  for (const home of homes) {
+    const terrace = homeTerrace(home);
+    if (!terrace) continue;
+    expect(world.surfaces).toContainEqual(terrace.floor);
+    expect(world.walls).toEqual(expect.arrayContaining(terrace.rails));
+  }
   const idle = { moveX: 0, moveZ: 0, look: 0, tilt: 0, interactions: 0 };
   for (const plot of plots) {
     const start = localBox({ ...plot, y: 0 })(0, 0, -6, 0, 0, 0);

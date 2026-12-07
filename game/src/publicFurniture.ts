@@ -3,12 +3,14 @@ import type { Cabinet, CabinetTarget } from './cabinets';
 import type { CarrySet } from './carry';
 import { publicInteriors, type PublicRoom } from './publicRooms';
 import type { RestPlace } from './rest';
+import { schoolAuditoriumId } from './school';
 import { localBox, type WallBox } from './structures';
 
 const designs = {
   chair: [0.86, 1.04, 0.87], clinicChair: [0.88, 1.03, 0.85], officeChair: [0.83, 1.1, 0.8],
   bed: [1.18, 0.93, 2.25], clinicBed: [1.12, 0.97, 2.22], dentalChair: [0.95, 1.1, 1.68],
   desk: [1.28, 0.78, 0.76], computer: [1.6, 1.36, 0.8],
+  schoolDesk: [0.94, 0.78, 0.65], whiteboard: [2.55, 2.32, 0.17],
   reception: [2.3, 1.43, 0.92], clinicDesk: [2.65, 1.52, 0.98],
   bookTable: [1.36, 0.76, 0.72], cafeTable: [1.3, 0.77, 0.77], artDesk: [1.14, 1.48, 0.63],
   blackboard: [1.6, 2.08, 0.18], labBench: [1.5, 1.2, 0.52],
@@ -21,6 +23,8 @@ const designs = {
   bakery: [1.52, 1.2, 0.82], butcher: [1.52, 1.2, 0.82],
   cinemaSeat: [0.86, 1.12, 0.83], cinemaScreen: [3.76, 3.25, 0.28],
   cinemaPoster: [1.55, 2.26, 0.1], popcornCounter: [1.58, 0.99, 0.79],
+  motelCounter: [3.2, 1.16, 0.84], motelBath: [2.75, 0.68, 1.92],
+  motelBed: [1.58, 1.18, 2.38], motelSofa: [2.13, 0.96, 0.92], motelTv: [2.22, 1.62, 0.43],
 } as const;
 
 export type PublicFurnitureKind = keyof typeof designs;
@@ -52,7 +56,6 @@ const reception = ['reception', 'officeChair', 'planter', 'chair'] as const;
 const hall = ['chair', 'planter', 'chair'] as const;
 const clinical = ['clinicBed', 'curtain', 'clinicChair', 'labBench', 'clinicBed'] as const;
 const office = ['computer', 'officeChair', 'wardrobe'] as const;
-const classroom = ['desk', 'chair', 'blackboard', 'desk', 'chair', 'desk', 'chair'] as const;
 const reading = ['bookTable', 'chair', 'bookcase', 'bookcase'] as const;
 const storage = ['wardrobe', 'shelves', 'shelves'] as const;
 const sales = ['display', 'shelves', 'reception', 'shelves'] as const;
@@ -68,19 +71,18 @@ const arrangements: Record<string, Record<string, Arrangement>> = {
   'town-daycare': { reception, playroom: ['toyBox', 'chair', 'shelves'], 'nap-room': accommodation,
     'activity-room': ['artDesk', 'chair', 'toyBox'] },
   'town-hospital': { reception: ['clinicDesk', 'officeChair', 'clinicChair', 'clinicChair'],
-    emergency: clinical, examination: clinical, landing: ['clinicChair', 'clinicChair', 'planter'],
+    emergency: clinical, xray: ['clinicBed', 'computer'], examination: clinical, landing: ['clinicChair', 'clinicChair', 'planter'],
     wards: clinical, treatment: clinical, nurses: ['computer', 'officeChair', 'wardrobe'],
     'operating-room': ['clinicBed', 'computer'], laboratory: ['labBench', 'wardrobe'] },
   'town-school': { lobby: ['lockers', 'lockers', 'lockers', 'lockers', 'lockers'],
     classroom: ['artDesk', 'chair', 'artDesk', 'chair', 'artDesk', 'chair'],
     science: ['labBench', 'chair', 'blackboard', 'labBench', 'shelves'], gym: ['chair', 'chair', 'shelves'],
-    gallery: ['lockers', 'lockers', 'lockers'], study: classroom, staff: office, cafeteria: dining },
+    gallery: ['lockers', 'lockers', 'lockers'], staff: office, cafeteria: dining, janitor: ['wardrobe'] },
   'town-hall': { reception, records: storage, services: office, landing: hall,
     council: ['desk', 'officeChair', 'desk', 'officeChair', 'blackboard', 'chair'], office },
   'town-fire': { 'engine-bay': ['workbench', 'lockers', 'lockers'], equipment: storage, maintenance: workshop,
     landing: hall, watch: office, staff: accommodation },
   'town-jetts': { dining, kitchen, service: reception },
-  'town-motel': { lobby: reception, landing: hall },
   'town-grocery': { sales: ['bakery', 'shelves', 'reception', 'butcher'], stock: storage },
   'town-plaza': { concourse: hall, clothes: ['clothing', 'mirror', 'reception'], furniture: ['chair', 'bed', 'wardrobe'],
     games: ['arcade', 'arcade', 'arcade'], news: ['computer', 'officeChair', 'computer', 'blackboard'],
@@ -149,6 +151,62 @@ function furnishCinema(result: FurnishedRoom, bounds: WallBox) {
   }
 }
 
+function furnishSchoolStudy(result: FurnishedRoom, bounds: WallBox) {
+  const box = localBox(bounds);
+  function prop(kind: PublicFurnitureKind, x: number, z: number, turn: number) {
+    const [width, height, depth] = designs[kind];
+    const collider = box(x, 0, z, width, height, depth);
+    collider.yaw += turn;
+    result.props.push({ kind, bounds: collider });
+    return collider;
+  }
+
+  const front = -bounds.width / 2;
+  prop('whiteboard', front + 0.19, 0, Math.PI / 2);
+  prop('desk', front + 1.32, 1.13, Math.PI / 2);
+  for (const x of [-1.45, 1.7]) {
+    for (const z of [-1.2, 1.2]) {
+      prop('schoolDesk', x, z, -Math.PI / 2);
+      const collider = prop('chair', x + 1.3, z, -Math.PI / 2);
+      const { x: seatX, y, z: seatZ, yaw } = collider;
+      const surfaceHeight = 0.57;
+      result.places.push({ id: `${result.id}-seat-${result.places.length + 1}`, kind: 'chair',
+        x: seatX, y: y + surfaceHeight + 0.2, z: seatZ, yaw, collider, surfaceHeight });
+    }
+  }
+}
+
+function furnishMotel(result: FurnishedRoom, bounds: WallBox) {
+  const box = localBox(bounds);
+  function place(kind: PublicFurnitureKind, x: number, z: number, yaw = 0) {
+    const [width, height, depth] = designs[kind];
+    const collider = box(x, 0, z, width, height, depth);
+    collider.yaw += yaw;
+    result.props.push({ kind, bounds: collider });
+    return collider;
+  }
+
+  function rest(collider: WallBox, kind: RestPlace['kind'], surfaceHeight: number, suffix: string) {
+    result.places.push({ id: `${result.id}-${suffix}`, x: collider.x, y: collider.y + surfaceHeight + 0.2,
+      z: collider.z, yaw: collider.yaw, collider, surfaceHeight, kind });
+  }
+
+  if (result.id === 'town-motel-lobby') {
+    place('motelCounter', 0, 2.48, Math.PI);
+    place('planter', -2.35, 2.45);
+  } else if (result.id === 'town-motel-room-4') {
+    const bath = place('motelBath', -0.52, 2.42, Math.PI);
+    rest(bath, 'chair', 0.47, 'bath');
+    place('bookcase', 2.85, 1.53, -Math.PI / 2);
+    place('planter', 2.73, 2.9);
+  } else {
+    const bed = place('motelBed', 1.49, 0.76, -Math.PI / 2);
+    place('motelSofa', -1.52, 0.42);
+    place('motelTv', -1.52, 3.14, Math.PI);
+    rest(bed, 'bed', 0.59, 'bed');
+  }
+}
+
 function furnishRoom(building: BlockBuilding, room: PublicRoom): FurnishedRoom {
   const result: FurnishedRoom = { id: room.id, props: [], places: [], tables: [], cabinets: [] };
   const { bounds, doorway } = room;
@@ -156,11 +214,35 @@ function furnishRoom(building: BlockBuilding, room: PublicRoom): FurnishedRoom {
     furnishCinema(result, bounds);
     return result;
   }
+  if (['town-motel-lobby', 'town-motel-room-4', 'town-motel-room-5'].includes(room.id)) {
+    furnishMotel(result, bounds);
+    return result;
+  }
+  if (room.id === 'town-school-study') {
+    furnishSchoolStudy(result, bounds);
+    return result;
+  }
+  if (room.id === schoolAuditoriumId) {
+    const box = localBox(bounds);
+    const [width, height, depth] = designs.cinemaSeat;
+    for (const x of [-1.7, 0.75]) {
+      for (const z of [-1.21, 1.21]) {
+        const collider = box(x, 0, z, width, height, depth);
+        collider.yaw += Math.PI / 2;
+        result.props.push({ kind: 'cinemaSeat', bounds: collider });
+        const surfaceHeight = 0.56;
+        result.places.push({ id: `${room.id}-seat-${result.places.length + 1}`, kind: 'chair',
+          x: collider.x, y: collider.y + surfaceHeight + 0.2, z: collider.z, yaw: collider.yaw, collider, surfaceHeight });
+      }
+    }
+    return result;
+  }
   const box = localBox(bounds);
   const doorwaySide = doorway && Math.sin(doorway.yaw - bounds.yaw);
   // У боковой двери используем внешнюю стену напротив проёма. В холлах
   // остаются свободными полоса посередине и подходы к дверям на торцах.
-  const side = doorwaySide && Math.abs(doorwaySide) > 0.5 ? Math.sign(doorwaySide) : -1;
+  const side = room.id === 'town-fire-landing' ? 1
+    : doorwaySide && Math.abs(doorwaySide) > 0.5 ? Math.sign(doorwaySide) : -1;
   const gap = 0.27;
   const edgeGap = bounds.depth < 2 ? 0.12 : 0.43;
   const wallLength = bounds.depth - 2 * edgeGap;
