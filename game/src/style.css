@@ -1,6 +1,20 @@
 body {
   margin: 0;
   background: #87d7ff;
+  font-family: system-ui, sans-serif;
+}
+
+#startup {
+  z-index: 2;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  color: #14365b;
+  font-weight: 600;
+  text-align: center;
+  background: #bce9ff;
 }
 
 #game {
@@ -14,4 +28,105 @@ body {
 
 #game:active {
   cursor: grabbing;
+}
+
+button {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+  min-height: 46px;
+  border-radius: 15px;
+  color: white;
+  background: #17293de6;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+button:active {
+  scale: 0.96;
+}
+
+#menu, #action {
+  position: fixed;
+  box-shadow: 0 3px 0 #13213659, inset 0 0 0 1px #ffffff42;
+}
+
+#menu {
+  left: calc(env(safe-area-inset-left) + 16px);
+  top: calc(env(safe-area-inset-top) + 16px);
+  width: 46px;
+  display: grid;
+  place-items: center;
+}
+
+#action {
+  bottom: calc(env(safe-area-inset-bottom) + 9vh);
+  left: 50%;
+  translate: -50% 0;
+  padding: 10px 18px;
+}
+
+kbd {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  margin-right: 10px;
+  color: #152c43;
+  background: white;
+  font: inherit;
+}
+
+dialog {
+  width: min(310px, 75vw);
+  padding: 24px;
+  text-align: center;
+  border: 0;
+  border-radius: 24px;
+  color: #17293d;
+  box-shadow: 0 14px 42px #1028404d;
+}
+
+dialog::backdrop { background: #0a1d346b; }
+dialog h1 { margin: 0 0 20px; font-size: 1.6rem; }
+dialog form { display: grid; gap: 10px; }
+button[value="resume"] { background: #167257; }
+
+#stick {
+  display: none;
+  position: fixed;
+  left: calc(env(safe-area-inset-left) + clamp(20px, 6vmin, 48px));
+  bottom: calc(env(safe-area-inset-bottom) + clamp(20px, 6vmin, 48px));
+  width: clamp(104px, 30vmin, 144px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(16 40 64 / 24%);
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 48%);
+  touch-action: none;
+  user-select: none;
+}
+
+#stick::before {
+  content: '';
+  position: absolute;
+  inset: 30%;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 78%);
+  box-shadow: 0 2px 6px rgb(16 40 64 / 25%);
+  transform: translate(var(--x, 0px), var(--y, 0px));
+}
+
+@media (any-pointer: coarse) {
+  #action {
+    left: auto;
+    right: calc(env(safe-area-inset-right) + 20px);
+    translate: none;
+    max-width: 48vw;
+  }
+
+  kbd { display: none; }
+
+  #stick {
+    display: block;
+  }
 }

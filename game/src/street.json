@@ -1,0 +1,37 @@
+{
+  "spawn": { "x": 0, "y": 0.02, "z": -4.5, "yaw": 0 },
+  "objects": [
+    {
+      "id": "south-walk", "type": "sidewalk", "roadId": "main",
+      "x": 0, "y": -0.1, "z": -4.5, "yaw": 0,
+      "width": 52, "height": 0.12, "depth": 2, "color": "#E4DBCB"
+    },
+    {
+      "id": "main", "type": "road",
+      "x": 0, "y": -0.1, "z": 0, "yaw": 0,
+      "width": 52, "height": 0.11, "depth": 7, "color": "#515966"
+    },
+    {
+      "id": "north-walk", "type": "sidewalk", "roadId": "main",
+      "x": 0, "y": -0.1, "z": 4.5, "yaw": 0,
+      "width": 52, "height": 0.12, "depth": 2, "color": "#E4DBCB"
+    },
+    {
+      "id": "peach", "type": "house", "roof": "gable",
+      "x": -6, "y": 0, "z": 10, "yaw": 0,
+      "width": 8, "height": 3.5, "depth": 6, "color": "#FFBD8C",
+      "wallThickness": 0.2, "doorWidth": 1.8, "doorHeight": 2.5
+    },
+    {
+      "id": "mint", "type": "house", "roof": "hip",
+      "x": 6, "y": 0, "z": 10.5, "yaw": 0.18,
+      "width": 9, "height": 6.6, "depth": 7, "floors": 2, "color": "#8ED6C6",
+      "wallThickness": 0.2, "doorWidth": 2, "doorHeight": 2.6
+    },
+    {
+      "id": "east-hill", "type": "slope",
+      "x": 19, "y": 0, "z": 10, "yaw": 0,
+      "width": 8, "height": 1.4, "depth": 8, "color": "#6CBA59"
+    }
+  ]
+}

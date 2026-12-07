@@ -2,7 +2,10 @@ import type { Actions } from './game';
 
 export function createInput() {
   const held = new Set<string>();
+  let stickX = 0;
+  let stickZ = 0;
   let look = 0;
+  let tilt = 0;
   let interactions = 0;
 
   function press(code: string) {
@@ -12,52 +15,130 @@ export function createInput() {
 
   function consume(): Actions {
     const down = (key: string, arrow: string) => Number(held.has(key) || held.has(arrow));
-    const x = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft');
-    const z = down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown');
+    const x = stickX + down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft');
+    const z = stickZ + down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown');
     const length = Math.max(1, Math.hypot(x, z));
-    const actions = { moveX: x / length, moveZ: z / length, look, interactions };
-    look = interactions = 0;
+    const actions = { moveX: x / length, moveZ: z / length, look, tilt, interactions };
+    look = tilt = interactions = 0;
     return actions;
   }
 
   function reset() {
     held.clear();
-    look = interactions = 0;
+    stickX = stickZ = 0;
+    look = tilt = interactions = 0;
   }
 
   return {
     press, consume, reset,
+    interact() { interactions++; },
+    setStick(x: number, z: number) {
+      stickX = x;
+      stickZ = z;
+    },
     release(code: string) { held.delete(code); },
-    orbit(radians: number) { look += radians; },
+    orbit(yaw: number, pitch = 0) {
+      look += yaw;
+      tilt += pitch;
+    },
   };
 }
 
-export function bindInput(canvas: HTMLCanvasElement, input: ReturnType<typeof createInput>) {
+export function bindInput(canvas: HTMLCanvasElement, input: ReturnType<typeof createInput>, stick: HTMLElement) {
   window.addEventListener('keydown', (event) => {
     if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.target instanceof HTMLElement &&
         (event.target.isContentEditable || event.target.matches('input, textarea, select'))) return;
+    if (event.code === 'Escape') {
+      reset();
+      return;
+    }
     input.press(event.code);
   });
   window.addEventListener('keyup', (event) => input.release(event.code));
 
-  let pointer: number | undefined;
-  let previousX = 0;
-  canvas.addEventListener('pointerdown', (event) => {
-    if (!event.isPrimary || event.button !== 0) return;
+  let stickId: number | undefined;
+  function moveStick(event: PointerEvent) {
+    if (event.pointerId !== stickId) return;
+    const { left, top, width } = stick.getBoundingClientRect();
+    const dx = event.clientX - left - width / 2;
+    const dy = event.clientY - top - width / 2;
+    // Ход ручки совпадает с отступом в #stick::before.
+    const radius = width * 0.3;
+    const length = Math.max(radius, Math.hypot(dx, dy), 1);
+    input.setStick(dx / length, -dy / length);
+    stick.style.setProperty('--x', `${radius * dx / length}px`);
+    stick.style.setProperty('--y', `${radius * dy / length}px`);
+  }
+  stick.addEventListener('pointerdown', (event) => {
+    if (stickId !== undefined || event.pointerType !== 'touch') return;
+    stick.setPointerCapture(event.pointerId);
+    stickId = event.pointerId;
+    moveStick(event);
+  });
+  stick.addEventListener('pointermove', moveStick);
+  function clearStick() {
+    if (stickId === undefined) return;
+    if (stick.hasPointerCapture(stickId)) stick.releasePointerCapture(stickId);
+    stickId = undefined;
+    input.setStick(0, 0);
+    stick.style.removeProperty('--x');
+    stick.style.removeProperty('--y');
+  }
+  function endStick(event: PointerEvent) {
+    if (event.pointerId === stickId) clearStick();
+  }
+  stick.addEventListener('pointerup', endStick);
+  stick.addEventListener('pointercancel', endStick);
+  stick.addEventListener('lostpointercapture', endStick);
+
+  let drag: PointerEvent | undefined;
+  function rotate(dx: number, dy: number) {
+    const scale = Math.PI / Math.max(1, canvas.clientWidth);
+    input.orbit(dx * scale, dy * scale);
+  }
+
+  canvas.addEventListener('pointerdown', async (event) => {
+    if (drag || event.button !== 0 || document.pointerLockElement === canvas) return;
+    if (event.pointerType === 'touch' && event.clientX < canvas.clientWidth / 2) return;
     canvas.setPointerCapture(event.pointerId);
-    pointer = event.pointerId;
-    previousX = event.clientX;
+    drag = event;
+    if (event.pointerType === 'mouse') {
+      try {
+        await canvas.requestPointerLock?.();
+      } catch {
+        // При отказе браузера продолжаем обзор перетаскиванием.
+      }
+    }
   });
   canvas.addEventListener('pointermove', (event) => {
-    if (event.pointerId !== pointer || !canvas.hasPointerCapture(pointer)) return;
-    input.orbit((event.clientX - previousX) * Math.PI / canvas.clientWidth);
-    previousX = event.clientX;
+    if (event.pointerId !== drag?.pointerId || document.pointerLockElement === canvas) return;
+    rotate(event.clientX - drag.clientX, event.clientY - drag.clientY);
+    drag = event;
   });
+  function endDrag(event: PointerEvent) {
+    if (event.pointerId === drag?.pointerId) drag = undefined;
+  }
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('lostpointercapture', endDrag);
+  document.addEventListener('mousemove', (event) => {
+    if (document.pointerLockElement === canvas) rotate(event.movementX, event.movementY);
+  });
+  document.addEventListener('pointerlockchange', () => {
+    drag = undefined;
+  });
+  function clearPointers() {
+    clearStick();
+    if (drag && canvas.hasPointerCapture(drag.pointerId)) canvas.releasePointerCapture(drag.pointerId);
+    drag = undefined;
+  }
   function reset() {
-    pointer = undefined;
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+    clearPointers();
     input.reset();
   }
+  window.addEventListener('resize', clearPointers);
   window.addEventListener('blur', reset);
   return reset;
 }

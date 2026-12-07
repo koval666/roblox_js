@@ -5,19 +5,22 @@ import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { CreateIcoSphere } from '@babylonjs/core/Meshes/Builders/icoSphereBuilder';
 import { Scene } from '@babylonjs/core/scene';
+import { buildAvatar } from './avatar';
+import { segmentFraction } from './collision';
+import { buildStreet } from './streetView';
+import { buildDoors } from './doorView';
 import type { World } from './game';
 
 export function createView(engine: AbstractEngine, world: World) {
-  const { groundSize, block } = world;
+  const { groundSize, player } = world;
   const scene = new Scene(engine);
   scene.clearColor = Color4.FromHexString('#87D7FFFF');
   scene.fogMode = Scene.FOGMODE_LINEAR;
-  scene.fogStart = 10;
-  scene.fogEnd = 54;
+  scene.fogStart = 21;
+  scene.fogEnd = 58;
   scene.fogColor = Color3.FromHexString('#C0E9FF');
 
   const sky = new HemisphericLight('sky', Vector3.Up(), scene);
@@ -36,11 +39,9 @@ export function createView(engine: AbstractEngine, world: World) {
   const ground = CreateGround('ground', { width: groundSize, height: groundSize }, scene);
   ground.material = matte('grass', '#83CC68');
 
-  const cube = CreateBox('block', { size: block.size }, scene);
-  const coral = matte('coral', '#FF7047');
-  const yellow = matte('yellow', '#FFDD44');
-  const shade = CreateGround('shade', { width: block.size * 1.35, height: block.size * 1.25 }, scene);
-  shade.material = matte('shaded grass', '#5AA654');
+  buildStreet(scene, world.map);
+  const syncDoors = buildDoors(scene, world.doors);
+  const syncAvatar = buildAvatar(scene, matte);
 
   // Дальний план виден при любом повороте камеры.
   const hill = CreateIcoSphere('hill', { subdivisions: 2 }, scene);
@@ -54,13 +55,24 @@ export function createView(engine: AbstractEngine, world: World) {
 
   const camera = new TargetCamera('camera', Vector3.Zero(), scene);
   camera.fov = 0.85;
+  camera.minZ = 0.05;
+  const radius = 8.2;
+  const target = Vector3.Zero();
   function sync() {
-    const { x, z, size } = block;
-    cube.position.set(x, size / 2, z);
-    cube.material = block.highlighted ? yellow : coral;
-    shade.position.set(x + size * 0.175, 0.005, z + size * 0.125);
-    camera.position.set(x + 8 * Math.sin(world.yaw), 2.8, z - 8 * Math.cos(world.yaw));
-    camera.setTarget(cube.position);
+    syncDoors();
+    const { x, y, z } = player;
+    target.set(x, y + 1, z);
+    const horizontal = radius * Math.cos(world.pitch);
+    camera.position.set(
+      x - horizontal * Math.sin(world.yaw),
+      target.y + radius * Math.sin(world.pitch),
+      z - horizontal * Math.cos(world.yaw),
+    );
+    // Оставляем место для ближней плоскости даже при косом взгляде вдоль стены.
+    const fraction = segmentFraction(target, camera.position, world.walls, 0.2);
+    Vector3.LerpToRef(target, camera.position, fraction, camera.position);
+    syncAvatar(player, radius * fraction > 0.8);
+    camera.setTarget(target);
   }
   sync();
   return { scene, sync };

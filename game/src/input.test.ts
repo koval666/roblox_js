@@ -1,0 +1,92 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { bindInput, createInput } from './input';
+
+afterEach(() => vi.unstubAllGlobals());
+
+function setup() {
+  vi.stubGlobal('window', new EventTarget());
+  vi.stubGlobal('document', new EventTarget());
+  function surface() {
+    const pointers = new Set<number>();
+    return Object.assign(new EventTarget(), {
+      clientWidth: 400,
+      getBoundingClientRect: () => ({ left: 10, top: 100, width: 100 }),
+      style: { setProperty: vi.fn(), removeProperty: vi.fn() },
+      setPointerCapture: (id: number) => pointers.add(id),
+      hasPointerCapture: (id: number) => pointers.has(id),
+      releasePointerCapture: (id: number) => pointers.delete(id),
+    });
+  }
+  const canvas = surface();
+  const stick = surface();
+  const input = createInput();
+  bindInput(canvas as unknown as HTMLCanvasElement, input, stick as unknown as HTMLElement);
+  return { canvas, stick, input };
+}
+
+function touch(target: EventTarget, type: string, pointerId: number, clientX = 0, clientY = 0) {
+  target.dispatchEvent(Object.assign(new Event(type), { pointerId, clientX, clientY, pointerType: 'touch', button: 0 }));
+}
+
+test('нажатие кнопки действия и клавиши E попадают в одну очередь и не меняют обзор', () => {
+  const input = createInput();
+  input.interact();
+  input.press('KeyE');
+  input.release('KeyE');
+  expect(input.consume()).toMatchObject({ interactions: 2, look: 0, tilt: 0 });
+  expect(input.consume().interactions).toBe(0);
+});
+
+test('слабое отклонение стика сохраняется, диагональ и клавиатура не превышают полную скорость', () => {
+  const { stick, input } = setup();
+  touch(stick, 'pointerdown', 1, 60, 135);
+  expect(input.consume().moveZ).toBe(0.5);
+  expect(input.consume().moveZ).toBe(0.5);
+  touch(stick, 'pointermove', 1, 160, 50);
+  expect(input.consume().moveX).toBeCloseTo(Math.SQRT1_2);
+  input.press('KeyD');
+  const { moveX, moveZ } = input.consume();
+  expect(Math.hypot(moveX, moveZ)).toBeCloseTo(1);
+  touch(stick, 'pointerup', 1);
+  expect(input.consume()).toMatchObject({ moveX: 1, moveZ: 0 });
+});
+
+test.each(['pointerup', 'pointercancel', 'lostpointercapture'])('%s завершает только свой жест', (end) => {
+  const { canvas, stick, input } = setup();
+  touch(stick, 'pointerdown', 1, 60, 120);
+  touch(canvas, 'pointerdown', 2, 300, 100);
+  touch(canvas, 'pointermove', 2, 100, 200);
+  const moving = input.consume();
+  expect(moving.moveZ).toBe(1);
+  expect(moving.look).toBeCloseTo(-Math.PI / 2);
+  expect(moving.tilt).toBeCloseTo(Math.PI / 4);
+  touch(canvas, end, 2);
+  touch(canvas, 'pointermove', 2, 200, 100);
+  expect(input.consume()).toMatchObject({ moveZ: 1, look: 0, tilt: 0 });
+  touch(canvas, 'pointerdown', 3, 300, 100);
+  touch(stick, end, 1);
+  touch(canvas, 'pointermove', 3, 200, 100);
+  const stationary = input.consume();
+  expect(stationary.moveZ).toBe(0);
+  expect(stationary.look).toBeCloseTo(-Math.PI / 4);
+});
+
+test('лишние касания игнорируются, поворот сбрасывает жесты, потеря фокуса сбрасывает весь ввод', () => {
+  const { canvas, stick, input } = setup();
+  touch(canvas, 'pointerdown', 1, 20, 10);
+  touch(canvas, 'pointermove', 1, 300, 10);
+  touch(canvas, 'pointerdown', 2, 300, 100);
+  touch(stick, 'pointerdown', 3, 60, 120);
+  touch(stick, 'pointerdown', 4, 60, 180);
+  touch(stick, 'pointerup', 4);
+  expect(input.consume()).toMatchObject({ moveZ: 1, look: 0 });
+  input.press('KeyA');
+  window.dispatchEvent(new Event('resize'));
+  expect(canvas.hasPointerCapture(2)).toBe(false);
+  expect(stick.hasPointerCapture(3)).toBe(false);
+  touch(canvas, 'pointermove', 2, 200, 100);
+  touch(stick, 'pointermove', 3, 60, 120);
+  expect(input.consume()).toMatchObject({ moveX: -1, moveZ: 0, look: 0 });
+  window.dispatchEvent(new Event('blur'));
+  expect(input.consume().moveX).toBe(0);
+});

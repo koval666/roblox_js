@@ -2,13 +2,28 @@
 <html lang="ru">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Roblox JS</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="./src/style.css">
     <script type="module" src="./src/main.ts"></script>
   </head>
   <body>
-    <canvas id="game" aria-label="Двигайте блок клавишами WASD или стрелками. E меняет цвет. Перетаскивайте, чтобы осмотреться."></canvas>
+    <canvas id="game" aria-label="Ходьба — WASD, стрелки или стик слева. Для обзора проведите пальцем справа или нажмите на сцену и двигайте мышью. Esc освобождает курсор."></canvas>
+    <div id="stick" aria-hidden="true"></div>
+    <button id="menu" aria-label="Меню" aria-haspopup="dialog">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+    </button>
+    <button id="action" hidden><kbd>E</kbd><span></span></button>
+    <dialog aria-labelledby="pause-title">
+      <h1 id="pause-title">Пауза</h1>
+      <form method="dialog">
+        <button value="resume" autofocus>Продолжить</button>
+        <button value="reset">Вернуться к началу</button>
+      </form>
+    </dialog>
+    <div id="startup" role="status">Загружаем улицу…</div>
   </body>
 </html>
