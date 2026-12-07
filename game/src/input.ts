@@ -135,7 +135,7 @@ export function bindInput(canvas: HTMLCanvasElement, input: ReturnType<typeof cr
     const scale = Math.PI / Math.max(1, canvas.clientWidth);
     // Короткая сторона игрового поля не меняется при повороте телефона.
     const phone = touch && Math.min(canvas.clientWidth, canvas.clientHeight) < 600;
-    input.orbit(dx * scale * (phone ? 1.25 : 1), dy * scale);
+    input.orbit(dx * scale * (phone ? 1.4 : 1), dy * scale);
   }
 
   canvas.addEventListener('pointerdown', async (event) => {
