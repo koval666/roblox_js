@@ -6,13 +6,17 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateIcoSphere } from '@babylonjs/core/Meshes/Builders/icoSphereBuilder';
 import { Scene } from '@babylonjs/core/scene';
 import { buildAvatar } from './avatar';
+import { buildRestPlaces } from './restView';
+import { buildCabinets } from './cabinetView';
+import { buildCarry } from './carryView';
 import { segmentFraction } from './collision';
 import { buildStreet } from './streetView';
 import { buildDoors } from './doorView';
-import type { World } from './game';
+import { currentTarget, type World } from './game';
 
 export function createView(engine: AbstractEngine, world: World) {
   const { groundSize, player } = world;
@@ -42,6 +46,30 @@ export function createView(engine: AbstractEngine, world: World) {
   buildStreet(scene, world.map);
   const syncDoors = buildDoors(scene, world.doors);
   const syncAvatar = buildAvatar(scene, matte);
+  buildRestPlaces(scene, world.places);
+  const syncCabinets = buildCabinets(scene, world.cabinets);
+  const tables = world.tables.map(set => buildCarry(scene, set));
+  const off = matte('lamp-off', '#58627A');
+  const on = matte('lamp-on', '#FFF2B0');
+  on.emissiveColor = Color3.FromHexString('#FFCA67');
+  const plate = matte('switch-plate', '#344052');
+  const lamps = world.switches.map(control => {
+    const box = (name: string, bounds: typeof control.lamp) => {
+      const mesh = CreateBox(name, bounds, scene);
+      mesh.position.set(bounds.x, bounds.y + bounds.height / 2, bounds.z);
+      mesh.rotation.y = bounds.yaw;
+      return mesh;
+    };
+    box(control.id, control).material = plate;
+    const button = box(control.id + '-key', { ...control, width: 0.13, depth: 0.15, height: 0.16, y: control.y + 0.07 });
+    const light = box(control.id + '-lamp', control.lamp);
+    return () => {
+      const material = control.on ? on : off;
+      if (light.material === material) return;
+      light.material = button.material = material;
+      button.rotation.x = control.on ? 0.23 : -0.23;
+    };
+  });
 
   // Дальний план виден при любом повороте камеры.
   const hill = CreateIcoSphere('hill', { subdivisions: 2 }, scene);
@@ -58,20 +86,31 @@ export function createView(engine: AbstractEngine, world: World) {
   camera.minZ = 0.05;
   const radius = 8.2;
   const target = Vector3.Zero();
-  function sync() {
+  function sync(focus = currentTarget(world)) {
     syncDoors();
+    syncCabinets();
+    for (const syncCarry of tables) syncCarry(player.held);
+    for (const syncLamp of lamps) syncLamp();
     const { x, y, z } = player;
     target.set(x, y + 1, z);
     const horizontal = radius * Math.cos(world.pitch);
+    // При работе с предметами смотрим через плечо, чтобы герой не заслонял ручки.
+    const shoulder = focus && !player.rest && focus.kind !== 'door' ? 0.5 : 0;
     camera.position.set(
-      x - horizontal * Math.sin(world.yaw),
+      x - horizontal * Math.sin(world.yaw - shoulder),
       target.y + radius * Math.sin(world.pitch),
-      z - horizontal * Math.cos(world.yaw),
+      z - horizontal * Math.cos(world.yaw - shoulder),
     );
     // Оставляем место для ближней плоскости даже при косом взгляде вдоль стены.
-    const fraction = segmentFraction(target, camera.position, world.walls, 0.2);
+    const obstacles = player.rest ? world.walls.filter(wall => wall !== player.rest?.collider) : world.walls;
+    const fraction = segmentFraction(target, camera.position, obstacles, 0.2);
     Vector3.LerpToRef(target, camera.position, fraction, camera.position);
     syncAvatar(player, radius * fraction > 0.8);
+    if (shoulder) {
+      target.x += Math.sin(world.yaw) * 0.85;
+      target.z += Math.cos(world.yaw) * 0.85;
+      target.y += 0.32;
+    }
     camera.setTarget(target);
   }
   sync();

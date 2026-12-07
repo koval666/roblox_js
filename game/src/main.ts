@@ -1,5 +1,5 @@
 import { Engine } from '@babylonjs/core/Engines/engine';
-import { createWorld, currentTarget, resetPlayer, step } from './game';
+import { actionLabel, createWorld, currentTarget, resetPlayer, step } from './game';
 import { bindInput, createInput } from './input';
 import { createLoop } from './loop';
 import { createView } from './view';
@@ -47,10 +47,10 @@ view.scene.onAfterRenderObservable.addOnce(() => {
 engine.runRenderLoop(() => {
   if (document.hidden || menu.open) return;
   loop.frame(performance.now());
-  view.sync();
   const target = currentTarget(world);
+  view.sync(target);
   if (action.hidden !== !target) action.hidden = !target;
-  const prompt = target?.isOpen ? 'Закрыть дверь' : 'Открыть дверь';
+  const prompt = target ? actionLabel(target, world.player) : '';
   if (target && label.textContent !== prompt) label.textContent = prompt;
   view.scene.render();
 });

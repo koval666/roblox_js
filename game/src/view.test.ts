@@ -78,7 +78,9 @@ test('в комнате камера остаётся перед стеной и
       world.yaw = yaw + Math.PI / 2;
       sync();
       const target = new Vector3(x, y + 1, z);
-      const side = width / 2 - wallThickness;
+      // В одноэтажном доме между центром и левой стеной теперь стоит кровать.
+      const bed = world.places.find(place => place.kind === 'bed' && place.id.startsWith(house.id + '-'));
+      const side = bed ? Math.abs(bed.x - x) - bed.collider.width / 2 : width / 2 - wallThickness;
       expect(Vector3.Distance(camera.position, target)).toBeCloseTo(side - 0.2);
       world.player.x -= (side - 0.61) * Math.cos(yaw);
       world.player.z += (side - 0.61) * Math.sin(yaw);

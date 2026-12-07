@@ -26,7 +26,7 @@ export function houseCeiling({ x, y, z, yaw, width, depth, height }: House): Wal
   };
 }
 
-function localBox({ x, y, z, yaw }: Pose) {
+export function localBox({ x, y, z, yaw }: Pose) {
   const sin = Math.sin(yaw);
   const cos = Math.cos(yaw);
   return (u: number, v: number, w: number, width: number, height: number, depth: number): WallBox => ({

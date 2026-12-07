@@ -4,6 +4,7 @@ import type { House, Pose } from './map';
 import type { WallBox } from './structures';
 
 export interface Door extends InteractionTarget {
+  readonly kind: 'door';
   readonly hinge: Readonly<Pose>;
   readonly color: string;
   readonly collider: WallBox;
@@ -26,7 +27,7 @@ export function createDoor(house: House): Door {
     yaw: house.yaw,
   };
   return {
-    ...target, hinge, color: house.color, isOpen: false, progress: 0,
+    ...target, kind: 'door', hinge, color: house.color, isOpen: false, progress: 0,
     collider: {
       x: target.x, y: hinge.y, z: target.z, yaw: hinge.yaw,
       width, height: house.doorHeight - 2 * (hinge.y - house.y), depth,

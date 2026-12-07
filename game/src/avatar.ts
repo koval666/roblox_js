@@ -9,6 +9,8 @@ type Triple = [number, number, number];
 
 export function buildAvatar(scene: Scene, matte: (name: string, color: string) => StandardMaterial) {
   const root = new TransformNode('player', scene);
+  const body = new TransformNode('body', scene);
+  body.parent = root;
   const skin = matte('skin', '#FFBE86');
   const hair = matte('hair', '#492B30');
   const ink = matte('ink', '#202137');
@@ -18,11 +20,11 @@ export function buildAvatar(scene: Scene, matte: (name: string, color: string) =
   const white = matte('canvas', '#FFFAEA');
 
   const torso = CreateBox('torso', {}, scene);
-  torso.parent = root;
+  torso.parent = body;
   torso.scaling.set(0.66, 0.66, 0.38);
   torso.position.y = 1.06;
   torso.material = jacket;
-  function part(name: string, material: StandardMaterial, size: Triple, at: Triple, parent = root) {
+  function part(name: string, material: StandardMaterial, size: Triple, at: Triple, parent = body) {
     const mesh = torso.clone(name, parent);
     mesh.scaling.set(...size);
     mesh.position.set(...at);
@@ -38,27 +40,31 @@ export function buildAvatar(scene: Scene, matte: (name: string, color: string) =
   part('smile', ink, [0.14, 0.022, 0.014], [0, 1.535, 0.25]);
   part('hood', trim, [0.55, 0.2, 0.25], [0, 1.29, -0.19]);
   part('zip', white, [0.035, 0.6, 0.015], [0, 1.06, 0.19]);
-  part('backpack', denim, [0.45, 0.47, 0.2], [0, 1, -0.25]);
-  part('pocket', trim, [0.33, 0.18, 0.07], [0, 0.92, -0.37]);
-  part('badge', white, [0.1, 0.075, 0.02], [0, 1.1, -0.35]);
+  const backpack = part('backpack', denim, [0.45, 0.47, 0.2], [0, 1, -0.25]);
+  const pocket = part('pocket', trim, [0.33, 0.18, 0.07], [0, 0.92, -0.37]);
+  const badge = part('badge', white, [0.1, 0.075, 0.02], [0, 1.1, -0.35]);
 
   function side(sign: number, name: string) {
     part('eye', ink, [0.048, 0.09, 0.015], [sign * 0.11, 1.67, 0.25]);
     part('cheek', ink, [0.022, 0.04, 0.014], [sign * 0.078, 1.55, 0.25]);
     part('lock', hair, [0.06, 0.22, 0.34], [sign * 0.276, 1.79, -0.04]);
     const arm = new TransformNode(name + 'Arm', scene);
-    arm.parent = root;
+    arm.parent = body;
     arm.position.set(sign * 0.465, 1.26, 0);
     part('sleeve', jacket, [0.25, 0.53, 0.34], [0, -0.14, 0], arm);
     part('cuff', trim, [0.255, 0.08, 0.345], [0, -0.435, 0], arm);
     part('hand', skin, [0.23, 0.19, 0.29], [0, -0.56, 0], arm);
     const leg = new TransformNode(name + 'Leg', scene);
-    leg.parent = root;
+    leg.parent = body;
     leg.position.set(sign * 0.166, 0.75, 0);
-    part('jeans', denim, [0.31, 0.61, 0.33], [0, -0.295, 0], leg);
-    part('shoe', ink, [0.32, 0.14, 0.42], [0, -0.63, 0.04], leg);
-    part('sole', white, [0.32, 0.05, 0.42], [0, -0.725, 0.04], leg);
-    return { arm, leg };
+    part('jeans', denim, [0.31, 0.31, 0.33], [0, -0.145, 0], leg);
+    const knee = new TransformNode(name + 'Knee', scene);
+    knee.parent = leg;
+    knee.position.y = -0.3;
+    part('jeans', denim, [0.31, 0.3, 0.33], [0, -0.15, 0], knee);
+    part('shoe', ink, [0.32, 0.14, 0.42], [0, -0.33, 0.04], knee);
+    part('sole', white, [0.32, 0.05, 0.42], [0, -0.425, 0.04], knee);
+    return { arm, leg, knee };
   }
   const left = side(-1, 'left');
   const right = side(1, 'right');
@@ -71,11 +77,31 @@ export function buildAvatar(scene: Scene, matte: (name: string, color: string) =
   shade.material.alpha = 0.25;
 
   return (player: World['player'], visible = true) => {
+    const { rest } = player;
+    const sitting = rest?.kind === 'chair';
+    const lying = rest?.kind === 'bed';
     root.setEnabled(visible);
     root.position.set(player.x, player.y, player.z);
     root.rotation.y = player.yaw;
-    const swing = Math.sin(player.walkDistance * Math.PI);
+    shade.setEnabled(!rest);
+    backpack.setEnabled(!lying);
+    pocket.setEnabled(!lying);
+    badge.setEnabled(!lying);
+    body.rotation.x = lying ? -Math.PI / 2 : 0;
+    left.knee.rotation.x = right.knee.rotation.x = sitting ? Math.PI / 2 : 0;
+    left.leg.position.y = right.leg.position.y = sitting ? 0.87 : 0.75;
+    if (sitting) {
+      body.position.set(0, rest.surfaceHeight - 0.72, 0.1);
+      left.leg.rotation.x = right.leg.rotation.x = -Math.PI / 2;
+      left.arm.rotation.x = -0.22;
+      right.arm.rotation.x = player.held ? -Math.PI / 2 : -0.22;
+      return;
+    }
+    if (lying) body.position.set(0, rest.surfaceHeight + 0.26, 0.99);
+    else body.position.setAll(0);
+    const swing = lying ? 0 : Math.sin(player.walkDistance * Math.PI);
     left.leg.rotation.x = right.arm.rotation.x = 0.48 * swing;
     right.leg.rotation.x = left.arm.rotation.x = -0.48 * swing;
+    if (player.held) right.arm.rotation.x = lying ? 0 : -Math.PI / 2;
   };
 }
