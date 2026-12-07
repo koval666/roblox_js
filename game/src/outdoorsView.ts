@@ -4,7 +4,7 @@ import { buildLabels } from './labelsView';
 import {
   airportApron, airportFront, airportSeat, apronLights, apronSign, beachPath, beachSeats, beachSign,
   courts, courtSeats, courtsSign, hay, outdoorSigns, paddock, paddockFence, paddockSign, paddockTrough,
-  parasols, pier, pierBollards, pierRails, pierSeat, pierSign, terminalSign,
+  isletPier, parasols, pier, pierBollards, pierRails, pierSeat, pierSign, terminalSign,
 } from './outdoors';
 import { geometry } from './parkView';
 import type { RestPlace } from './rest';
@@ -78,10 +78,22 @@ function beachside(draw: Geometry) {
 
 function dock(draw: Geometry) {
   const plank = localBox(pier);
-  for (let row = 0; row < 34; row++) {
-    const z = -pier.depth / 2 + (row + 0.5) * pier.depth / 34;
-    draw.box(plank(0, pier.height, z, pier.width - 0.04, 0.015, 0.626),
-      [paleWood, '#A87B56', '#B6855D', '#C29870'][row % 4]);
+  for (const deck of [pier, isletPier]) {
+    const at = localBox(deck);
+    const count = Math.round(deck.depth / 0.66);
+    const spacing = deck.depth / count;
+    for (let row = 0; row < count; row++) {
+      const z = -deck.depth / 2 + (row + 0.5) * spacing;
+      draw.box(at(0, deck.height, z, deck.width - 0.04, 0.015, spacing - 0.035),
+        [paleWood, '#A87B56', '#B6855D', '#C29870'][row % 4]);
+    }
+  }
+  for (const side of [-1, 1]) {
+    for (const offset of [-8.5, -4.5, -0.5, 3.5]) {
+      const x = isletPier.x + side * (isletPier.width / 2 - 0.14);
+      draw.cylinder(x, -0.4, isletPier.z + offset, 0.28, 0.28, 1, cedar, 8);
+      draw.cylinder(x, 0.6, isletPier.z + offset, 0.3, 0.3, 0.07, cream, 8);
+    }
   }
   for (const rail of pierRails) {
     const at = localBox(rail);

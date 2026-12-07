@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createWorld, currentTarget, step } from './game';
-import { islandSurface } from './island';
+import { islandSurface, isletHome } from './island';
 import { plots, roadSurfaces } from './roads';
 import { localBox } from './structures';
 
@@ -9,7 +9,7 @@ test('каждый жилой дом на суше, проезд и тротуа
   const { asphalt, sidewalks, yellow, white } = roadSurfaces();
   const pavement = [...asphalt, ...sidewalks, ...yellow, ...white];
   const homes = world.map.objects.filter(o => o.type === 'house').filter(o => o.layout);
-  expect(homes.map(h => h.id).sort()).toEqual(plots.map(p => p.id).sort());
+  expect(homes.map(h => h.id).sort()).toEqual([...plots, isletHome].map(p => p.id).sort());
   for (const home of homes) {
     const box = localBox(home);
     const right = home.width / 2 + (home.layout === 'garage' ? 5.6 : 0);
@@ -18,7 +18,7 @@ test('каждый жилой дом на суше, проезд и тротуа
     const minX = Math.min(a.x, b.x), maxX = Math.max(a.x, b.x);
     const minZ = Math.min(a.z, b.z), maxZ = Math.max(a.z, b.z);
     for (const x of [minX, maxX]) for (const z of [minZ, maxZ]) {
-      expect(islandSurface({ x, z }), home.id).toBe('mainland');
+      expect(islandSurface({ x, z }), home.id).toBe(home.id === isletHome.id ? 'islet' : 'mainland');
     }
     expect(pavement.filter(rect => rect.minX < maxX && rect.maxX > minX
       && rect.minZ < maxZ && rect.maxZ > minZ), home.id).toEqual([]);

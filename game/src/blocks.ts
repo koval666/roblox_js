@@ -1,4 +1,4 @@
-import { islandPoint } from './island';
+import { islandPoint, isletHome } from './island';
 import type { Pose } from './map';
 import { planeWalls } from './plane';
 import type { RestPlace } from './rest';
@@ -145,6 +145,13 @@ const deck = {
   height: 0.14,
 };
 
+const isletDeck = {
+  ...ground('islet-pier', 'deck', isletHome.x, 324, 4, 18, { y: 0 }),
+  height: 0.14,
+};
+const pathStart = isletDeck.z + isletDeck.depth / 2;
+const pathEnd = isletHome.z - 4;
+
 export const blockGround: readonly BlockGround[] = [
   ground('town-police-parking', 'parking', 13.25, 35, 16, 10.5, { bays: 4, yaw: east }),
   drive('town-police-drive', 19.75, 31.5, 2.5, 5.2),
@@ -187,6 +194,8 @@ export const blockGround: readonly BlockGround[] = [
   ground('rise-court-bottom-left', 'court', courts.x + 7.5, courts.z - 9.5, 12, 16, { y: 0.04 }),
   ground('rise-court-bottom-right', 'court', courts.x + 7.5, courts.z + 9.5, 12, 16, { y: 0.04 }),
   deck,
+  isletDeck,
+  ground('islet-path', 'paving', isletHome.x, (pathStart + pathEnd) / 2, 2.4, pathEnd - pathStart),
 ];
 
 type Shelter = WallBox & { id: string; label: string; color: string };
@@ -211,7 +220,7 @@ export function shelterParts(shelter: Shelter): WallBox[] {
 
 export { blockPlane } from './plane';
 
-export const blockSurfaces: WallBox[] = [{ ...deck, surface: 'flat' }];
+export const blockSurfaces: WallBox[] = [deck, isletDeck].map(pad => ({ ...pad, surface: 'flat' }));
 
 // По обе стороны входа оставляем проход от перехода к ресторану.
 const terrace = localBox(blockGround.find(pad => pad.id === 'town-jetts-terrace')!);

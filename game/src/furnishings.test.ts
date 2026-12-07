@@ -133,7 +133,7 @@ test('каждый жилой участок получает свои пред�
   const homes = world.furnished;
   const targets = homes.flatMap(home => [...home.places, ...home.tables.flatMap(set => set.items),
     ...home.cabinets.flatMap(cabinet => cabinet.targets)]);
-  expect(homes).toHaveLength(22);
+  expect(homes).toHaveLength(23);
   expect(targets).toHaveLength(homes.length * 6);
   expect(new Set(targets.map(target => target.id)).size).toBe(targets.length);
   expect(targets.every(target => world.targets.includes(target))).toBe(true);

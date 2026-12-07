@@ -9,6 +9,7 @@ function ground(id: string): BlockGround {
 }
 
 export const pier = ground('shore-pier');
+export const isletPier = ground('islet-pier');
 export const paddock = ground('stables-paddock');
 export const courts = blockGround.filter(pad => pad.style === 'court');
 export const airportFront = ground('airport-front');

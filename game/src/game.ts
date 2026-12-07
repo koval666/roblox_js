@@ -4,7 +4,7 @@ import { carryNames, createCarrySet, toggleCarry, type CarryItem } from './carry
 import { createCabinets, toggleCabinet, updateCabinets } from './cabinets';
 import { createFurnishings } from './furnishings';
 import { loadMap, type GameMap } from './map';
-import { islandSpawn, islandWalls } from './island';
+import { islandSpawn, islandWalls, isletHome } from './island';
 import { terrainSlopes, terrainWalls } from './terrain';
 import { garageParts, homePartitions, residentialHomes } from './homes';
 import { plots } from './roads';
@@ -39,7 +39,7 @@ const jumpSpeed = 6.6;
 export function createWorld(location: 'street' | 'island' = 'street') {
   const island = location === 'island';
   const map: GameMap = island
-    ? { spawn: { ...islandSpawn }, objects: [...terrainSlopes, ...residentialHomes(plots)] }
+    ? { spawn: { ...islandSpawn }, objects: [...terrainSlopes, ...residentialHomes([...plots, isletHome])] }
     : loadMap();
   const walls = map.objects.flatMap((object): WallBox[] => {
     if (object.type !== 'house') {

@@ -5,7 +5,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { expect, test } from 'vitest';
 import { supportHeight, walk } from './collision';
 import { createWorld } from './game';
-import { islandSpawn, islandSurface } from './island';
+import { islandSpawn, islandSurface, isletHome } from './island';
 import { buildIsland } from './islandView';
 import { loadMap } from './map';
 import { plots, roadSurfaces } from './roads';
@@ -46,7 +46,7 @@ test('склоны, просеки и стыки соседних секторо
 test('дороги, тротуары и жилые участки свободны от склонов и стволов', () => {
   const surfaces = roadSurfaces();
   const clear = [...surfaces.asphalt, ...surfaces.sidewalks, ...surfaces.white, ...surfaces.yellow];
-  for (const { x, z } of plots) {
+  for (const { x, z } of [...plots, isletHome]) {
     clear.push({ minX: x - 12, maxX: x + 12, minZ: z - 12, maxZ: z + 12 });
   }
   for (const { x, z, width, depth, yaw } of walls) {
@@ -72,7 +72,7 @@ test('видимые склоны совпадают с опорой, все д�
     for (const { x, y, z, height } of terrainWalls) {
       const ray = new Ray(new Vector3(x, 40, z), Vector3.Down());
       const top = Math.max(0, ...ground.map(mesh => ray.intersectsMesh(mesh).pickedPoint?.y ?? 0));
-      expect(islandSurface({ x, z })).toBe('mainland');
+      expect(['mainland', 'islet']).toContain(islandSurface({ x, z }));
       expect(top).toBeCloseTo(supportHeight({ x, y: Infinity, z }, slopes), 4);
       expect(y).toBeLessThan(top);
       expect(y + height).toBeGreaterThan(top);

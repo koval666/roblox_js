@@ -1,8 +1,9 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { expect, test } from 'vitest';
 import { enterCar } from './driving';
-import { createWorld, resetPlayer, step, type World } from './game';
-import { islandPoint, islandSurface } from './island';
+import { createWorld, currentTarget, resetPlayer, step, type World } from './game';
+import { islandPoint, islandSurface, isletHome } from './island';
+import { isletPier } from './outdoors';
 import { roadNodes } from './roads';
 import { canDriveOnIsland } from './swim';
 import { syncVehicle } from './vehicles';
@@ -39,6 +40,24 @@ test('от дороги к пирсу можно переплыть пролив
   expect(goTo(world, islandPoint(651, 218))).toEqual(['islet:false']);
   expect(goTo(world, shore)).toEqual(['islet:false', 'sea:true', 'mainland:false']);
   expect(goTo(world, roadNodes['ring-pier-junction'])).toEqual(['mainland:false']);
+  expect(world.resets).toBe(0);
+});
+
+test('из пролива можно выйти на островной пирс, зайти в дом и вернуться в воду', () => {
+  const world = createWorld('island');
+  const { x, z } = isletPier;
+  const water = { x, z: z - isletPier.depth / 2 - 2 };
+  Object.assign(world.player, water);
+  step(world, idle, dt);
+  expect(world.player.swimming).toBe(true);
+  goTo(world, { x, z });
+  expect(world.player).toMatchObject({ swimming: false, y: isletPier.height });
+  goTo(world, { x, z: isletHome.z - 6 });
+  expect(currentTarget(world)?.id).toBe(isletHome.id);
+  step(world, { ...idle, interactions: 1 }, 0.5);
+  goTo(world, isletHome);
+  goTo(world, water);
+  expect(world.player.swimming).toBe(true);
   expect(world.resets).toBe(0);
 });
 

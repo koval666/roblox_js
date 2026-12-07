@@ -12,6 +12,9 @@ export function islandPoint(u: number, v: number) {
 // Появление на подходе от перекрёстка, лицом к фонтану. Отступ выбран для G01.
 export const islandSpawn: Pose = { x: 4, y: 0, z: -4, yaw: -Math.PI / 4 };
 
+// Дом на острове D обращён входом к собственному причалу, без автомобильного подъезда.
+export const isletHome = { id: 'islet-home', ...islandPoint(663, 218), yaw: 0 };
+
 // Предварительные сечения по ориентирам M02. За обрезанными краями контур замкнут
 // с запасом для крайних участков и продолжения Brookhaven Street.
 type Section = [v: number, left: number, right: number];
