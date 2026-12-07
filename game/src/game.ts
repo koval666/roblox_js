@@ -13,6 +13,8 @@ import { blockWalls, cafeSeats } from './blocks';
 import { outdoorSeats, outdoorWalls } from './outdoors';
 import { stopSeats, stopWalls } from './stops';
 import { createPrisonDoors, prisonSeats, prisonWalls } from './prison';
+import { attic, atticDestinationClear, atticEntry, atticExit, bunkClimb, onUpperBunk, policeCellWalls, useAtticPassage } from './attic';
+import { bunkerWalls, createBunker, updateBunker } from './bunker';
 import { createPlaneDoor, createPlaneGalley, planeSeats } from './plane';
 import { createPublicDoors } from './publicDoors';
 import { publicInteriorWalls } from './publicRooms';
@@ -51,7 +53,9 @@ export function createWorld(location: 'street' | 'island' = 'street') {
   });
   if (island) walls.push(...islandWalls, ...terrainWalls, ...parkWalls, ...blockWalls,
     ...publicInteriorWalls, ...junctionWalls, ...outdoorWalls, ...stopWalls);
-  if (island) walls.push(...roofWalls, ...entranceWalls, ...prisonWalls);
+  if (island) walls.push(...roofWalls, ...entranceWalls, ...prisonWalls, ...policeCellWalls);
+  const bunker = island ? createBunker() : undefined;
+  if (bunker) walls.push(...bunkerWalls, bunker.panel);
   const houses = map.objects.filter(object => object.type === 'house');
   const doors = houses.map(createDoor);
   if (island) doors.push(...createPublicDoors(), createPlaneDoor(), ...createPrisonDoors());
@@ -93,8 +97,10 @@ export function createWorld(location: 'street' | 'island' = 'street') {
     chaseCamera: createChaseCamera(),
     exitBlocked: false,
     metro: {} as MetroState,
+    attic: false,
+    bunker,
     targets: [...doors, ...switches, ...places, ...fixedSeats, ...vehicles, ...helicopters.map(helicopterTarget), ...(island ? ladders : []),
-      ...(island ? stations.map(station => station.down) : []),
+      ...(island ? [...stations.map(station => station.down), bunkClimb] : []),
       ...tables.flatMap(t => t.items), ...cabinets.flatMap(c => c.targets)],
     walls,
     surfaces: walls.filter(wall => wall.surface),
@@ -131,6 +137,7 @@ function safeSpawn(world: World) {
 export function resetPlayer(world: World) {
   world.resets++;
   world.metro = {};
+  world.attic = false;
   if (world.driving) parkVehicle(world.driving, world.surfaces);
   world.driving = undefined;
   resetFlight(world);
@@ -144,7 +151,8 @@ export function resetPlayer(world: World) {
 
 function outside(world: World) {
   const { x, y, z } = world.player;
-  return !Number.isFinite(x + y + z) || y < (world.metro.station?.y ?? 0) - 0.1
+  const floor = world.metro.station?.y ?? (world.attic ? attic.y : 0);
+  return !Number.isFinite(x + y + z) || y < floor - 0.1
     || Math.max(Math.abs(x), y, Math.abs(z)) > world.groundSize / 2;
 }
 
@@ -153,17 +161,20 @@ export function currentTarget(world: World) {
   if (world.driving) return world.driving;
   if (world.metro.ride) return;
   if (world.player.rest) return world.player.rest;
+  const player = { ...world.player, yaw: world.yaw };
+  if (world.attic) return player.grounded ? findInteraction(player, [atticExit], attic.walls) : undefined;
   const station = world.metro.station;
   if (station) {
     if (!world.player.grounded) return;
     // На самом марше игрок уже прошёл точку действия у нижней ступени.
     if (world.player.z <= station.up.z && Math.abs(world.player.x - station.x) < 1.55) return station.up;
-    return findInteraction({ ...world.player, yaw: world.yaw }, [...station.seats, station.up], station.walls);
+    return findInteraction(player, [...station.seats, station.up], station.walls);
   }
-  const target = findInteraction({ ...world.player, yaw: world.yaw }, world.targets, world.walls);
-  if ((!world.player.grounded || world.player.swimming)
+  const targets = world.location === 'island' && onUpperBunk(player) ? [atticEntry] : world.targets;
+  const target = findInteraction(player, targets, world.walls);
+  if ((!player.grounded || player.swimming)
     && (target?.kind === 'vehicle' || target?.kind === 'chair' || target?.kind === 'bed'
-      || target?.kind === 'ladder' || target?.kind === 'metro' || target?.kind === 'helicopter')) return;
+      || target?.kind === 'ladder' || target?.kind === 'metro' || target?.kind === 'attic' || target?.kind === 'helicopter')) return;
   return target?.kind === 'helicopter' ? target.helicopter : target;
 }
 
@@ -171,6 +182,7 @@ export function actionLabel(target: NonNullable<ReturnType<typeof currentTarget>
   const { player } = world;
   if (player.rest) return 'Встать';
   switch (target.kind) {
+    case 'attic': return atticDestinationClear(world, target) ? target.label : 'Выход перекрыт';
     case 'metro':
       if (!world.metro.station) return 'Спуститься в метро';
       return world.metro.station.exits.some(at => landingClear(at, world.walls)) ? 'На улицу' : 'Выход перекрыт';
@@ -223,6 +235,7 @@ export function step(world: World, actions: Actions, seconds: number) {
     const target = currentTarget(world);
     if (!target) break;
     switch (target.kind) {
+      case 'attic': return useAtticPassage(world, target);
       case 'metro': return usePassage(world, target.stationId);
       case 'ladder':
         if (landingClear(target.destination, world.walls)) {
@@ -262,6 +275,7 @@ export function step(world: World, actions: Actions, seconds: number) {
     }
   }
   for (const door of world.doors) updateDoor(door, player, seconds);
+  if (world.bunker) updateBunker(world.bunker, player, seconds);
   updateCabinets(world.cabinets, seconds);
   // Удерживаемое при посадке направление ещё относится к ходьбе, при выходе — к машине.
   if (world.driving !== previousCar) return;
@@ -284,11 +298,11 @@ export function step(world: World, actions: Actions, seconds: number) {
   }
   const speed = actions.run ? 7 : walkSpeed;
   const distance = speed * seconds;
-  const station = world.metro.station;
-  const { walls, surfaces } = station ?? walkingObstacles(world, distance);
-  const next = !station && world.location === 'island'
+  const area = world.metro.station ?? (world.attic ? attic : undefined);
+  const { walls, surfaces } = area ?? walkingObstacles(world, distance);
+  const next = !area && world.location === 'island'
     ? walkAndSwim(player, moveX, moveZ, walls, surfaces, seconds, speed)
-    : walk(player, distance * moveX, distance * moveZ, walls, surfaces, seconds, station?.y);
+    : walk(player, distance * moveX, distance * moveZ, walls, surfaces, seconds, area?.y);
   const { x, z } = next;
   const walked = Math.hypot(x - player.x, z - player.z);
   player.walkDistance = walked > 1e-6 ? player.walkDistance + walked : 0;

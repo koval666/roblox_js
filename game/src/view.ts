@@ -31,6 +31,9 @@ import { buildPublicFurniture } from './publicFurnitureView';
 import { buildOutdoors } from './outdoorsView';
 import { buildStops } from './stopsView';
 import { buildPrison } from './prisonView';
+import { attic, atticEntry } from './attic';
+import { buildPoliceAttic, buildPoliceCell } from './atticView';
+import { buildBunker } from './bunkerView';
 import { buildPark } from './parkView';
 import { buildDoors } from './doorView';
 import { currentTarget, type World } from './game';
@@ -59,6 +62,7 @@ export function createView(engine: AbstractEngine, world: World) {
 
   // Геометрия подземной станции нужна только с первого спуска на неё.
   const platforms = new Map<string, ReturnType<typeof buildPlatforms>>();
+  let builtAttic = false;
   if (world.location === 'island') {
     buildIsland(scene);
     buildTerrain(scene);
@@ -68,6 +72,7 @@ export function createView(engine: AbstractEngine, world: World) {
     buildRoofs(scene);
     buildMetroEntrances(scene);
     buildPublicRooms(scene);
+    buildPoliceCell(scene);
     buildOutdoors(scene);
     buildStops(scene);
     buildPrison(scene);
@@ -81,6 +86,7 @@ export function createView(engine: AbstractEngine, world: World) {
   }
 
   buildStreet(scene, world.map);
+  const syncBunker = world.bunker && buildBunker(scene, world.bunker);
   const syncDoors = buildDoors(scene, world.doors);
   const syncVehicles = buildVehicles(scene, world.vehicles, world.surfaces);
   const syncHelicopters = buildHelicopters(scene, world.helicopters, world.walls);
@@ -137,6 +143,10 @@ export function createView(engine: AbstractEngine, world: World) {
   let wasOnFoot = false;
   function sync(focus = currentTarget(world), seconds = 0) {
     const { station, ride } = world.metro;
+    if (world.attic && !builtAttic) {
+      buildPoliceAttic(scene);
+      builtAttic = true;
+    }
     const closed = ride ? Math.min(1, ride.progress * 6, (1 - ride.progress) * 6) : 0;
     if (station) {
       let syncPlatform = platforms.get(station.id);
@@ -146,6 +156,7 @@ export function createView(engine: AbstractEngine, world: World) {
       }
       syncPlatform(station.id, closed);
     }
+    syncBunker?.();
     syncDoors();
     syncVehicles();
     syncHelicopters();
@@ -165,7 +176,8 @@ export function createView(engine: AbstractEngine, world: World) {
     const horizontal = radius * Math.cos(pitch);
     // При работе с предметами смотрим через плечо, чтобы герой не заслонял ручки.
     const shoulder = focus && !player.rest && focus.kind !== 'door' && focus.kind !== 'vehicle'
-      && focus.kind !== 'ladder' && focus.kind !== 'helicopter' && focus.kind !== 'metro' && !station ? 0.5 : 0;
+      && focus.kind !== 'ladder' && focus.kind !== 'helicopter' && focus.kind !== 'metro'
+      && focus.kind !== 'attic' && !station ? 0.5 : 0;
     camera.position.set(
       x - horizontal * Math.sin(world.yaw - shoulder),
       target.y + radius * Math.sin(pitch),
@@ -174,7 +186,7 @@ export function createView(engine: AbstractEngine, world: World) {
     if (car) camera.position.y = Math.max(0.2, camera.position.y);
     // Оставляем место для ближней плоскости даже при косом взгляде вдоль стены.
     const own = world.driving ?? world.piloting ?? player.rest;
-    const walls = station?.walls ?? world.walls;
+    const walls = station?.walls ?? (world.attic ? attic.walls : world.walls);
     const obstacles = own ? walls.filter(wall => wall !== own.collider) : walls;
     const fraction = segmentFraction(target, camera.position, obstacles, 0.2);
     Vector3.LerpToRef(target, camera.position, fraction, camera.position);
@@ -183,7 +195,7 @@ export function createView(engine: AbstractEngine, world: World) {
     const animate = onFoot && wasOnFoot && previousResets === world.resets;
     // У стены рюкзак закрывает обзор. При взгляде сверху герой занимает меньше места.
     const hideDistance = 0.8 + 1.8 * Math.cos(world.pitch) ** 2;
-    const showAvatar = !world.driving && radius * fraction > hideDistance;
+    const showAvatar = !world.driving && focus !== atticEntry && radius * fraction > hideDistance;
     syncAvatar(player, showAvatar, animate ? seconds : undefined, onFoot, !!world.piloting);
     previousResets = world.resets;
     wasOnFoot = onFoot;

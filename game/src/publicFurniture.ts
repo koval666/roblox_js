@@ -63,6 +63,7 @@ const accommodation = ['bed', 'wardrobe', 'chair', 'cafeTable'] as const;
 
 const arrangements: Record<string, Record<string, Arrangement>> = {
   'town-police': { reception, briefing: ['desk', 'officeChair', 'blackboard', 'chair'], interview: ['desk', 'chair'],
+    'cell-2': ['shelves'],
     office, landing: hall, archives: storage, staff: dining },
   'town-daycare': { reception, playroom: ['toyBox', 'chair', 'shelves'], 'nap-room': accommodation,
     'activity-room': ['artDesk', 'chair', 'toyBox'] },

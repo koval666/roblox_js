@@ -49,7 +49,7 @@ const plans: Record<string, BuildingPlan> = {
     ground: {
       entry: ['reception', 'Дежурная часть'], hall: 'center',
       left: [['briefing', 'Комната инструктажа'], ['interview', 'Комната для бесед']],
-      right: [['office', 'Кабинет дежурного']],
+      right: [['office', 'Кабинет дежурного'], ['cell-2', 'Камера № 2']],
     },
     upper: {
       elevation: 3.6, entry: ['landing', 'Верхний холл'],
