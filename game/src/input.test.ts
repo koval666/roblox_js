@@ -22,9 +22,10 @@ function setup() {
   const input = createInput();
   const gas = Object.assign(surface(), { dataset: { drive: 'gas' } });
   const left = Object.assign(surface(), { dataset: { drive: 'left' } });
+  const handbrake = Object.assign(surface(), { dataset: { drive: 'handbrake' } });
   const bindings = bindInput(canvas as unknown as HTMLCanvasElement, input, stick as unknown as HTMLElement,
-    [gas, left] as unknown as HTMLElement[]);
-  return { canvas, stick, input, gas, left, ...bindings };
+    [gas, left, handbrake] as unknown as HTMLElement[]);
+  return { canvas, stick, input, gas, left, handbrake, ...bindings };
 }
 
 function touch(target: EventTarget, type: string, pointerId: number, clientX = 0, clientY = 0) {
@@ -41,6 +42,25 @@ test('педаль и руль независимы, отмена жеста и 
   window.dispatchEvent(new Event('blur'));
   expect(input.consume(true)).toMatchObject({ moveX: 0, moveZ: 0 });
   expect(gas.hasPointerCapture(1)).toBe(false);
+});
+
+test('ручник можно держать вместе с газом и рулём, потеря фокуса отпускает кнопку и пробел', () => {
+  const { input, gas, left, handbrake } = setup();
+  touch(gas, 'pointerdown', 1);
+  touch(left, 'pointerdown', 2);
+  touch(handbrake, 'pointerdown', 3);
+  expect(input.consume(true)).toMatchObject({ moveX: -1, moveZ: 1, handbrake: true, jump: false });
+  expect(input.consume(true).handbrake).toBe(true);
+  touch(handbrake, 'pointercancel', 3);
+  expect(input.consume(true)).toMatchObject({ moveX: -1, moveZ: 1, handbrake: false });
+  input.press('Space');
+  touch(handbrake, 'pointerdown', 4);
+  touch(handbrake, 'pointerup', 4);
+  expect(input.consume(true)).toMatchObject({ handbrake: true, jump: false });
+  touch(handbrake, 'pointerdown', 5);
+  window.dispatchEvent(new Event('blur'));
+  expect(handbrake.hasPointerCapture(5)).toBe(false);
+  expect(input.consume(true)).toMatchObject({ moveX: 0, moveZ: 0, handbrake: false, jump: false });
 });
 
 test('при посадке и выходе сбрасываются движения и касания, обзор мышью сохраняется', () => {

@@ -25,8 +25,15 @@ test.each([
     const center = (car.x - x) * Math.cos(yaw) - (car.z - z) * Math.sin(yaw);
     const axle = Math.sin(car.yaw - yaw) * car.model.wheelbase / 2;
     expect(side * (center + axle)).toBeGreaterThan(0.2);
-    expect(side * (center - axle)).toBeLessThan(-0.3);
-    expect(side * car.slipAngle).toBeGreaterThan(0.15);
+    const outward = -side * (center - axle);
+    expect(outward).toBeGreaterThan(0.375);
+    expect(outward).toBeLessThan(0.42);
+    expect(side * car.slipAngle).toBeGreaterThan(0.2);
+    drive(car, start.moveX, start.moveZ, 0.25);
+    expect(side * car.slipAngle).toBeGreaterThan(0.16);
+    drive(car, start.moveX, start.moveZ, 2.25);
+    expect(car.speed).toBe(16);
+    expect(Math.abs(car.slipAngle)).toBeLessThan(0.0001);
   }
 });
 

@@ -200,6 +200,14 @@ button[value="resume"] { background: #167257; }
   }
   [data-drive="gas"] { background: #147354ed; }
   [data-drive="reverse"] { background: #963f40ed; }
+  [data-drive="handbrake"] {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 8px);
+    width: 84px;
+    height: 48px;
+    font-size: 16px;
+  }
   [data-drive]:active { background: #1e588d; }
   #drive:not([hidden]) ~ #action {
     bottom: auto;

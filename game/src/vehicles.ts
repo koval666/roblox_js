@@ -1,4 +1,4 @@
-import { playerRadius } from './collision';
+import { playerRadius, supportHeight } from './collision';
 import type { InteractionTarget } from './interaction';
 import type { Pose } from './map';
 import type { WallBox } from './structures';
@@ -72,7 +72,13 @@ export interface Vehicle extends InteractionTarget {
   readonly collider: WallBox;
   readonly spawn: Pose;
   yaw: number;
+  pitch: number;
+  roll: number;
+  lift: number;
+  readonly suspension: number[];
   speed: number;
+  airborne: boolean;
+  verticalSpeed: number;
   steering: number;
   slipAngle: number;
   wheelAngle: number;
@@ -84,34 +90,71 @@ export function createVehicles(): Vehicle[] {
     return {
       id, color, ...pose, kind: 'vehicle', model,
       spawn: { ...pose }, collider: { ...pose, width, depth, height },
-      speed: 0, steering: 0, slipAngle: 0, wheelAngle: 0,
+      pitch: 0, roll: 0, lift: 0, suspension: [0, 0, 0, 0],
+      speed: 0, airborne: false, verticalSpeed: 0, steering: 0, slipAngle: 0, wheelAngle: 0,
     };
   });
 }
 
-export function syncVehicle(vehicle: Vehicle): void {
+export function syncVehicle(vehicle: Vehicle, surfaces: readonly WallBox[] = []): void {
   const { x, y, z, yaw } = vehicle;
   Object.assign(vehicle.collider, { x, y, z, yaw });
+  const { track, wheelbase } = vehicle.model;
+  const reach = Math.hypot(track, wheelbase) / 2;
+  // На крутом скате дальняя ось может быть выше центра на целый метр.
+  // Плоское перекрытие над машиной при этом остаётся потолком.
+  const nearby = surfaces.filter(wall => {
+    const bound = (wall.width + wall.depth) / 2 + reach;
+    return Math.abs(x - wall.x) <= bound && Math.abs(z - wall.z) <= bound
+      && (wall.surface === 'ramp' || wall.surface === 'slope' || wall.y + wall.height <= y + 0.2);
+  });
+  vehicle.pitch = vehicle.roll = vehicle.lift = 0;
+  vehicle.suspension.fill(0);
+  if (!nearby.length) return;
+
+  // В полёте сохраняем наклон по профилю дороги, но не тянем колёса к земле.
+  const gap = vehicle.airborne ? y - supportHeight(vehicle, nearby) : 0;
+  function contact(i: number) {
+    const side = i % 2 ? 1 : -1;
+    const axle = i < 2 ? -1 : 1;
+    const point = vehiclePoint(vehicle, side * track / 2, 0, axle * wheelbase / 2);
+    return supportHeight({ ...point, y: y + reach }, nearby) - point.y + gap;
+  }
+  // Разность средних высот осей даёт продольный уклон, бортов — поперечный.
+  // База машины сглаживает перелом профиля независимо от скорости и частоты кадров.
+  const [rl, rr, fl, fr] = vehicle.suspension.map((_, i) => contact(i));
+  vehicle.pitch = Math.atan((fl + fr - rl - rr) / (2 * wheelbase));
+  vehicle.roll = Math.atan((rr + fr - rl - fl) * Math.cos(vehicle.pitch) / (2 * track));
+  vehicle.lift = Math.max(-0.2, (rl + rr + fl + fr) / 4);
+  // После поворота точки контакта сместились. Небольшой ход подвески
+  // компенсирует остаток, когда четыре колеса оказались в разных плоскостях.
+  const vertical = Math.cos(vehicle.pitch) * Math.cos(vehicle.roll);
+  for (let i = 0; i < 4; i++) vehicle.suspension[i] = Math.max(-0.12, Math.min(0.08, contact(i) / vertical));
+  // На последних сантиметрах перед касанием плавно гасим скорость сближения.
+  if (vehicle.verticalSpeed < 0 && gap < 0.24) vehicle.lift -= gap * (1 - gap / 0.24) ** 2;
 }
 
-function worldPose(vehicle: Vehicle, local: Readonly<Pose>): Pose {
+// Тот же порядок поворотов, что у корневого узла Babylon: крен, тангаж, курс.
+export function vehiclePoint(vehicle: Vehicle, x: number, y: number, z: number, yaw = 0): Pose {
   const cos = Math.cos(vehicle.yaw);
   const sin = Math.sin(vehicle.yaw);
+  const u = x * Math.cos(vehicle.roll) - y * Math.sin(vehicle.roll);
+  const v = x * Math.sin(vehicle.roll) + y * Math.cos(vehicle.roll);
+  const w = z * Math.cos(vehicle.pitch) - v * Math.sin(vehicle.pitch);
   return {
-    x: vehicle.x + local.x * cos + local.z * sin,
-    y: vehicle.y + local.y,
-    z: vehicle.z - local.x * sin + local.z * cos,
-    yaw: vehicle.yaw + local.yaw,
+    x: vehicle.x + u * cos + w * sin,
+    y: vehicle.y + vehicle.lift + v * Math.cos(vehicle.pitch) + z * Math.sin(vehicle.pitch),
+    z: vehicle.z - u * sin + w * cos,
+    yaw: vehicle.yaw + yaw,
   };
 }
 
 export function driverSeat(vehicle: Vehicle): Pose {
-  return worldPose(vehicle, vehicle.model.driver);
+  const { x, y, z } = vehicle.model.driver;
+  return vehiclePoint(vehicle, x, y, z);
 }
 
 export function exitPoints(vehicle: Vehicle): Pose[] {
   const side = vehicle.model.width / 2 + playerRadius + 0.08;
-  return [-1, 1].map(sign => worldPose(vehicle, {
-    x: sign * side, y: 0, z: vehicle.model.driver.z, yaw: sign * Math.PI / 2,
-  }));
+  return [-1, 1].map(sign => vehiclePoint(vehicle, sign * side, 0, vehicle.model.driver.z, sign * Math.PI / 2));
 }

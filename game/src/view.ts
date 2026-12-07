@@ -15,6 +15,7 @@ import { buildCabinets } from './cabinetView';
 import { buildCarry } from './carryView';
 import { buildFurnishings } from './furnishingsView';
 import { buildVehicles } from './vehicleView';
+import { vehiclePoint } from './vehicles';
 import { segmentFraction } from './collision';
 import { buildStreet } from './streetView';
 import { buildIsland } from './islandView';
@@ -149,17 +150,23 @@ export function createView(engine: AbstractEngine, world: World) {
     syncCabinets();
     for (const syncCarry of tables) syncCarry(player.held);
     for (const syncLamp of lamps) syncLamp();
-    const { x, y, z } = world.driving ?? player;
-    target.set(x, y + (station && player.rest ? 1.48 : 1), z);
-    const horizontal = radius * Math.cos(world.pitch);
+    const car = world.driving;
+    const { x, y, z } = car ? vehiclePoint(car, 0, 1, 0) : player;
+    target.set(x, car ? y : y + (station && player.rest ? 1.48 : 1), z);
+    // Учитываем часть уклона вдоль взгляда, оставляя горизонт ровным.
+    const angle = car ? world.yaw - car.yaw : 0;
+    const grade = car ? car.pitch * Math.cos(angle) + car.roll * Math.sin(angle) : 0;
+    const pitch = Math.min(1.4, world.pitch - 0.6 * grade);
+    const horizontal = radius * Math.cos(pitch);
     // При работе с предметами смотрим через плечо, чтобы герой не заслонял ручки.
     const shoulder = focus && !player.rest && focus.kind !== 'door' && focus.kind !== 'vehicle'
       && focus.kind !== 'ladder' && focus.kind !== 'metro' && !station ? 0.5 : 0;
     camera.position.set(
       x - horizontal * Math.sin(world.yaw - shoulder),
-      target.y + radius * Math.sin(world.pitch),
+      target.y + radius * Math.sin(pitch),
       z - horizontal * Math.cos(world.yaw - shoulder),
     );
+    if (car) camera.position.y = Math.max(0.2, camera.position.y);
     // Оставляем место для ближней плоскости даже при косом взгляде вдоль стены.
     const own = world.driving ?? player.rest;
     const walls = station?.walls ?? world.walls;

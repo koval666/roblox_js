@@ -269,7 +269,7 @@ export function buildVehicles(scene: Scene, vehicles: readonly Vehicle[]): () =>
           mesh.rotation.x = angle;
         }
         mount(roll);
-        wheels.push({ pivot, roll, front: axle > 0 });
+        wheels.push({ pivot, roll, front: axle > 0, index: wheels.length });
       }
     }
     return { vehicle, root, wheels };
@@ -277,9 +277,10 @@ export function buildVehicles(scene: Scene, vehicles: readonly Vehicle[]): () =>
 
   function sync() {
     for (const { vehicle, root, wheels } of cars) {
-      root.position.set(vehicle.x, vehicle.y, vehicle.z);
-      root.rotation.y = vehicle.yaw;
-      for (const { pivot, roll, front } of wheels) {
+      root.position.set(vehicle.x, vehicle.y + vehicle.lift, vehicle.z);
+      root.rotation.set(-vehicle.pitch, vehicle.yaw, vehicle.roll);
+      for (const { pivot, roll, front, index } of wheels) {
+        pivot.position.y = vehicle.model.wheelRadius + vehicle.suspension[index];
         pivot.rotation.y = front ? vehicle.steering : 0;
         roll.rotation.x = vehicle.wheelAngle;
       }

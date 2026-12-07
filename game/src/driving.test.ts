@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { actionLabel, createWorld, currentTarget, resetPlayer, step, type World } from './game';
 import { driverSeat, exitPoints } from './vehicles';
 import { enterCar, recoverCar } from './driving';
+import { createInput } from './input';
 
 const use = { moveX: 0, moveZ: 0, look: 0, tilt: 0, interactions: 1 };
 function enter(world: World, index = 0) {
@@ -37,6 +38,28 @@ test('заблокированные выходы оставляют игрок�
   step(world, use, 1 / 60);
   expect(world.driving).toBe(car);
   expect(actionLabel(car, world)).toBe('Выход перекрыт');
+});
+
+test('пробел тормозит даже с газом, после выхода для прыжка нужно новое нажатие', () => {
+  const world = createWorld();
+  const car = enter(world);
+  const input = createInput();
+  input.press('KeyW');
+  step(world, input.consume(true), 0.5);
+  expect(car.speed).toBeGreaterThan(0);
+  input.press('Space');
+  for (let i = 0; i < 30; i++) step(world, input.consume(true), 1 / 60);
+  expect(car.speed).toBe(0);
+  input.release('KeyW');
+  input.interact();
+  step(world, input.consume(true), 1 / 60);
+  expect(world.driving).toBeUndefined();
+  step(world, input.consume(), 1 / 60);
+  expect(world.player).toMatchObject({ grounded: true, verticalSpeed: 0 });
+  input.release('Space');
+  input.press('Space');
+  step(world, input.consume(), 1 / 60);
+  expect(world.player.verticalSpeed).toBeGreaterThan(0);
 });
 
 test('нельзя перейти со стула сразу за руль', () => {
@@ -78,7 +101,8 @@ test('камера и водитель следуют за машиной при
   const gas = { ...use, interactions: 0, moveX: 1, moveZ: 1 };
   for (let i = 0; i < 60; i++) step(world, gas, 1 / 60);
   expect(car.yaw).toBeGreaterThan(car.spawn.yaw);
-  expect(world.yaw).toBeCloseTo(car.yaw);
+  expect(world.yaw).toBeGreaterThan(car.spawn.yaw);
+  expect(world.yaw).toBeLessThan(car.yaw);
   expect(world.player).toMatchObject(driverSeat(car));
   expect(parked).toMatchObject(parked.spawn);
   expect(recoverCar(world)).toBe(true);

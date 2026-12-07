@@ -1,26 +1,43 @@
 import { playerRadius } from './collision';
 import type { World } from './game';
-import { localBox, type WallBox } from './structures';
-import type { Vehicle } from './vehicles';
+import type { WallBox } from './structures';
+import { vehiclePoint, type Vehicle } from './vehicles';
 
 function carSteps(car: Vehicle) {
   const { width, depth, height, cabin } = car.model;
   const { beltHeight, frontBase, rearBase, frontRoof, rearRoof } = cabin;
-  const box = localBox(car);
-  const body = box(0, 0, 0, width, beltHeight, depth);
-  const roof = box(0, beltHeight, (frontRoof + rearRoof) / 2, width * cabin.roofWidth,
-    height - beltHeight, frontRoof - rearRoof);
-  roof.glass = { front: frontBase - frontRoof, rear: rearRoof - rearBase };
-  body.surface = roof.surface = 'vehicle';
+  const cos = Math.cos(car.yaw);
+  const sin = Math.sin(car.yaw);
+  const forward = Math.tan(car.pitch);
+  const side = Math.tan(car.roll) / Math.cos(car.pitch);
+  const incline = { x: side * cos + forward * sin, z: -side * sin + forward * cos };
+  function deck(y: number, z: number, w: number, d: number, h: number): WallBox {
+    const center = vehiclePoint(car, 0, y, z);
+    return {
+      ...center, y: center.y - h, width: w * Math.cos(car.roll), depth: d * Math.cos(car.pitch),
+      height: h, surface: 'vehicle', incline,
+    };
+  }
+  const body = deck(beltHeight, 0, width, depth, beltHeight);
+  const roof = deck(height, (frontRoof + rearRoof) / 2, width * cabin.roofWidth,
+    frontRoof - rearRoof, height - beltHeight);
   // При спуске с крыши ноги остаются на стекле. Вверх по нему пройти
   // нельзя: пока ноги ниже крыши, движение внутрь ограничивает кабина.
   function glass(base: number, top: number): WallBox {
-    const slope = box(0, beltHeight, (base + top) / 2, roof.width, roof.height, Math.abs(top - base));
-    if (base > top) slope.yaw += Math.PI;
-    slope.surface = 'ramp';
-    return slope;
+    const low = vehiclePoint(car, 0, beltHeight, base);
+    const high = vehiclePoint(car, 0, height, top);
+    const run = (high.x - low.x) * sin + (high.z - low.z) * cos;
+    return {
+      x: (low.x + high.x) / 2, z: (low.z + high.z) / 2, y: low.y,
+      yaw: car.yaw + (base > top ? Math.PI : 0), width: roof.width,
+      depth: Math.max(0, Math.sign(top - base) * run), height: high.y - low.y,
+      surface: 'ramp', incline: { x: side * cos, z: -side * sin },
+    };
   }
-  return { body, roof, front: glass(frontBase, frontRoof), rear: glass(rearBase, rearRoof) };
+  const front = glass(frontBase, frontRoof);
+  const rear = glass(rearBase, rearRoof);
+  roof.glass = { front: front.depth, rear: rear.depth };
+  return { body, roof, front, rear };
 }
 
 // Только пешком и только в пределах шага. У камеры и водителя остаётся
@@ -29,7 +46,8 @@ export function walkingObstacles(world: Pick<World, 'player' | 'vehicles' | 'wal
   const { player, vehicles } = world;
   const nearby = vehicles.filter(car => {
     const { width, depth } = car.model;
-    const reach = Math.hypot(width / 2 + playerRadius, depth / 2 + playerRadius) + distance;
+    const shift = car.model.height * Math.hypot(Math.sin(car.pitch), Math.sin(car.roll));
+    const reach = Math.hypot(width / 2 + playerRadius, depth / 2 + playerRadius) + distance + shift;
     return Math.hypot(car.x - player.x, car.z - player.z) <= reach;
   });
   if (!nearby.length) return world;
@@ -38,7 +56,9 @@ export function walkingObstacles(world: Pick<World, 'player' | 'vehicles' | 'wal
   for (const car of nearby) {
     const { body, roof, front, rear } = carSteps(car);
     walls.push(body, roof);
-    surfaces.push(body, roof, front, rear);
+    surfaces.push(body, roof);
+    if (front.depth > 0) surfaces.push(front);
+    if (rear.depth > 0) surfaces.push(rear);
   }
   return { walls, surfaces };
 }

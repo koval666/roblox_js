@@ -1,6 +1,7 @@
 import { playerHeight, playerRadius, segmentFraction, supportHeight } from './collision';
 import { driverSeat, exitPoints, type Vehicle } from './vehicles';
 import type { World } from './game';
+import { createCarCamera } from './carCamera';
 import { advanceVehicle, recoverVehicle } from './vehicleMotion';
 import { atWaterLevel, canDriveOnIsland } from './swim';
 
@@ -9,26 +10,26 @@ export function recoverCar(world: World) {
   const canDrive = world.location === 'island' ? canDriveOnIsland : undefined;
   if (!car || !recoverVehicle(car, world.walls, world.surfaces, world.groundSize, canDrive)) return false;
   Object.assign(world.player, driverSeat(car));
+  world.carCamera = createCarCamera();
   world.yaw = car.yaw;
   world.pitch = 0.32;
   world.exitBlocked = false;
   return true;
 }
 
-export function drive(world: World, steer: number, throttle: number, seconds: number) {
+export function drive(world: World, steer: number, throttle: number, seconds: number, handbrake = false) {
   const car = world.driving;
   if (!car) return;
-  const yaw = car.yaw;
   const canDrive = world.location === 'island' ? canDriveOnIsland : undefined;
-  advanceVehicle(car, steer, throttle, seconds, world.walls, world.surfaces, world.groundSize, canDrive);
+  advanceVehicle(car, steer, throttle, seconds, world.walls, world.surfaces, world.groundSize, canDrive, handbrake);
   Object.assign(world.player, driverSeat(car));
-  world.yaw += car.yaw - yaw;
   if (car.speed !== 0) world.exitBlocked = false;
 }
 
 export function enterCar(world: World, car: Vehicle) {
   if (world.driving || world.player.rest || world.player.swimming) return;
   world.driving = car;
+  world.carCamera = createCarCamera();
   world.yaw = car.yaw;
   world.pitch = 0.32;
   Object.assign(world.player, driverSeat(car), { walkDistance: 0 });
@@ -36,12 +37,13 @@ export function enterCar(world: World, car: Vehicle) {
 
 export function leaveCar(world: World) {
   const car = world.driving;
-  if (!car || Math.abs(car.speed) > 0.01) return;
+  if (!car || car.airborne || Math.abs(car.speed) > 0.01) return;
   car.speed = 0;
   car.slipAngle = 0;
   for (const exit of exitPoints(car)) {
-    exit.y = supportHeight({ ...exit, y: car.y + 1 }, world.surfaces);
-    if (Math.abs(exit.y - car.y) > 0.65 || Math.max(Math.abs(exit.x), Math.abs(exit.z)) > world.groundSize / 2 - playerRadius) continue;
+    const sill = exit.y;
+    exit.y = supportHeight({ ...exit, y: sill + 1 }, world.surfaces);
+    if (Math.abs(exit.y - sill) > 0.65 || Math.max(Math.abs(exit.x), Math.abs(exit.z)) > world.groundSize / 2 - playerRadius) continue;
     // Перекрытие над выходом должно оставлять место для стоящего игрока.
     const obstacles = world.walls.filter(wall => wall !== car.collider && wall.surface !== 'slope' && wall.surface !== 'ramp'
       && (!wall.surface || wall.y + wall.height > exit.y + 0.02));

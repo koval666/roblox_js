@@ -20,7 +20,11 @@ export function createInput() {
     const x = stickX + down('KeyD', 'ArrowRight', 'right') - down('KeyA', 'ArrowLeft', 'left');
     const z = stickZ + down('KeyW', 'ArrowUp', 'gas') - down('KeyS', 'ArrowDown', 'reverse');
     const length = driving ? 1 : Math.max(1, Math.hypot(x, z));
-    const actions = { moveX: x / length, moveZ: z / length, look, tilt, interactions, jump };
+    const actions = {
+      moveX: x / length, moveZ: z / length, look, tilt, interactions,
+      jump: !driving && jump,
+      handbrake: driving && (held.has('Space') || held.has('handbrake')),
+    };
     jump = false;
     look = tilt = interactions = 0;
     return actions;

@@ -10,6 +10,10 @@ const stepHeight = 0.2;
 const clearance = 0.02;
 const gravity = 18;
 
+function elevation(point: Point, wall: WallBox) {
+  return wall.incline ? (point.x - wall.x) * wall.incline.x + (point.z - wall.z) * wall.incline.z : 0;
+}
+
 // Полусумма сторон ограничивает проекцию повёрнутого прямоугольника на любую ось.
 // Учитываем весь путь, чтобы длинный шаг не пропустил тонкую стену.
 function nearby(point: Point, box: WallBox, reach: number) {
@@ -35,7 +39,7 @@ function firstHit(
       // Опору под ногами обрабатывает supportHeight. У края верхней площадки
       // сужаем зазор к ногам, чтобы можно было пройти последние ступени.
       if (wall.surface === 'vehicle') {
-        if (wall.y + wall.height <= feet + epsilon) continue;
+        if (wall.y + wall.height + elevation(from, wall) <= feet + epsilon) continue;
         // При сходе с края можно упасть ближе к кузову, чем радиус героя.
         // Разрешаем отойти, сохраняя запрет на движение внутрь.
         padding = Math.max(0, -edgeDistance(from, wall) - epsilon);
@@ -81,12 +85,14 @@ function firstHit(
       const run = x * sin + z * cos + wall.depth / 2 + padding;
       if (!plane(from.y - halfHeight - wall.y - grade * run, dy - grade * (dx * sin + dz * cos), -sin, -cos)) continue;
     }
-    const bottom = from.y - halfHeight - (walking && wall.surface === 'vehicle' ? clearance : 0);
+    const startY = from.y - elevation(from, wall);
+    const deltaY = wall.incline ? dy - dx * wall.incline.x - dz * wall.incline.z : dy;
+    const bottom = startY - halfHeight - (walking && wall.surface === 'vehicle' ? clearance : 0);
     const glass = walking && wall.glass;
     const front = glass ? Math.min(padding, glass.front) : padding;
     const rear = glass ? Math.min(padding, glass.rear) : padding;
-    if (!plane(wall.y - from.y - halfHeight, -dy, 0, 0)
-      || !plane(bottom - wall.y - wall.height, dy, 0, 0)
+    if (!plane(wall.y - startY - halfHeight, -deltaY, 0, 0)
+      || !plane(bottom - wall.y - wall.height, deltaY, 0, 0)
       || !clip(x * cos - z * sin, dx * cos - dz * sin, wall.width / 2 + Math.min(radius, padding), cos, -sin)
       || !clip(x * sin + z * cos, dx * sin + dz * cos, wall.depth / 2 + front, sin, cos, wall.depth / 2 + rear)) continue;
 
@@ -131,16 +137,20 @@ function edgeDistance(point: Point, wall: WallBox) {
 
 // Из всех опор под ногами доступна самая высокая в пределах одной ступени.
 // Этаж над головой остаётся потолком, пока герой не поднялся по лестнице.
-export function supportHeight(point: Point, surfaces: readonly WallBox[], ground = 0) {
+export function supportHeight(point: Point, surfaces: readonly WallBox[], ground = 0, previous?: Point) {
   let floor = ground;
   for (const surface of surfaces) {
     if (!nearby(point, surface, epsilon)) continue;
     const edge = edgeDistance(point, surface);
     if (edge < -epsilon) continue;
     const ratio = surface.surface === 'slope' ? Math.min(1, edge / slopeRun(surface)) : 1;
-    const top = surface.surface === 'ramp' ? rampHeight(point, surface) : surface.y + surface.height * ratio;
-    // На кузов надо запрыгнуть на полную высоту, без прибавки за ступень.
-    const rise = surface.surface === 'vehicle' ? 0 : stepHeight;
+    const top = (surface.surface === 'ramp' ? rampHeight(point, surface) : surface.y + surface.height * ratio)
+      + elevation(point, surface);
+    // На кузов надо запрыгнуть на полную высоту. Уже стоя на нём,
+    // можно идти вверх по наклонной плоскости капота или крыши.
+    const rise = surface.surface !== 'vehicle' ? stepHeight
+      : previous && edgeDistance(previous, surface) >= -epsilon
+        ? Math.max(0, elevation(point, surface) - elevation(previous, surface)) : 0;
     if (top <= point.y + rise + epsilon) floor = Math.max(floor, top);
   }
   return floor;
@@ -161,19 +171,21 @@ export function walk(from: Walker, dx: number, dz: number, walls: readonly WallB
   let { verticalSpeed = 0, grounded = true } = from;
   let position = from;
   for (let i = 0; i < count; i++) {
+    const previous = position;
     const next = movePlayer(position, dx / count, dz / count, walls);
     position = { ...next, y: position.y };
-    let floor = supportHeight(position, surfaces, ground);
+    let floor = supportHeight(position, surfaces, ground, grounded ? previous : undefined);
     let ceiling = Infinity;
     for (const wall of walls) {
       if (!nearby(position, wall, 2 * playerRadius)) continue;
-      const top = wall.y + wall.height;
-      const above = wall.y >= position.y + playerHeight - epsilon;
+      const bottom = wall.y + elevation(position, wall);
+      const top = bottom + wall.height;
+      const above = bottom >= position.y + playerHeight - epsilon;
       // На низкое препятствие можно запрыгнуть. При спуске нельзя провалиться
       // внутрь него, даже если над ним осталась только часть тела.
       const below = !wall.surface && top > floor && top <= position.y + clearance;
       if (!(above || below) || edgeDistance(position, wall) <= -playerRadius + epsilon) continue;
-      if (above) ceiling = Math.min(ceiling, wall.y - playerHeight);
+      if (above) ceiling = Math.min(ceiling, bottom - playerHeight);
       if (below) floor = top;
     }
     if (grounded && position.y - floor <= stepHeight + epsilon) {

@@ -6,6 +6,8 @@ export interface WallBox extends Pose {
   height: number;
   depth: number;
   surface?: 'flat' | 'slope' | 'ramp' | 'vehicle';
+  // Изменение высоты наклонной опоры на метр вдоль мировых осей.
+  incline?: { x: number; z: number };
   // Насколько подножие стекла выступает за границу крыши вдоль локальной Z.
   glass?: { front: number; rear: number };
 }
