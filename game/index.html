@@ -20,6 +20,17 @@
     <div id="screen-hint" role="status" hidden></div>
     <canvas id="game" aria-label="Ходьба — WASD, стрелки или стик слева. Для обзора проведите пальцем справа или нажмите на сцену и двигайте мышью. Esc освобождает курсор."></canvas>
     <div id="stick" aria-hidden="true"></div>
+    <div id="drive" hidden>
+      <output aria-label="Скорость"></output>
+      <div class="steering">
+        <button data-drive="left" aria-label="Влево">‹</button>
+        <button data-drive="right" aria-label="Вправо">›</button>
+      </div>
+      <div class="pedals">
+        <button data-drive="reverse" aria-label="Тормоз и задний ход">↓</button>
+        <button data-drive="gas" aria-label="Газ">↑</button>
+      </div>
+    </div>
     <button id="menu" aria-label="Меню" aria-haspopup="dialog">
       <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
@@ -28,8 +39,10 @@
     <button id="action" hidden><kbd>E</kbd><span></span></button>
     <dialog aria-labelledby="pause-title">
       <h1 id="pause-title">Пауза</h1>
+      <p hidden>Нет свободного места для машины. Можно вернуться пешком к началу улицы.</p>
       <form method="dialog">
         <button value="resume" autofocus>Продолжить</button>
+        <button value="recover" hidden>Вернуть машину на дорогу</button>
         <button value="reset">Вернуться к началу</button>
       </form>
     </dialog>

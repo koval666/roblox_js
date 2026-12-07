@@ -20,13 +20,54 @@ function setup() {
   const canvas = surface();
   const stick = surface();
   const input = createInput();
-  bindInput(canvas as unknown as HTMLCanvasElement, input, stick as unknown as HTMLElement);
-  return { canvas, stick, input };
+  const gas = Object.assign(surface(), { dataset: { drive: 'gas' } });
+  const left = Object.assign(surface(), { dataset: { drive: 'left' } });
+  const bindings = bindInput(canvas as unknown as HTMLCanvasElement, input, stick as unknown as HTMLElement,
+    [gas, left] as unknown as HTMLElement[]);
+  return { canvas, stick, input, gas, left, ...bindings };
 }
 
 function touch(target: EventTarget, type: string, pointerId: number, clientX = 0, clientY = 0) {
   target.dispatchEvent(Object.assign(new Event(type), { pointerId, clientX, clientY, pointerType: 'touch', button: 0 }));
 }
+
+test('педаль и руль независимы, отмена жеста и потеря фокуса сбрасывают ввод', () => {
+  const { input, gas, left } = setup();
+  touch(gas, 'pointerdown', 1);
+  touch(left, 'pointerdown', 2);
+  expect(input.consume(true)).toMatchObject({ moveX: -1, moveZ: 1 });
+  touch(left, 'pointercancel', 2);
+  expect(input.consume(true)).toMatchObject({ moveX: 0, moveZ: 1 });
+  window.dispatchEvent(new Event('blur'));
+  expect(input.consume(true)).toMatchObject({ moveX: 0, moveZ: 0 });
+  expect(gas.hasPointerCapture(1)).toBe(false);
+});
+
+test('при посадке и выходе сбрасываются движения и касания, обзор мышью сохраняется', () => {
+  const { canvas, stick, input, gas, resetControls } = setup();
+  const exitPointerLock = vi.fn();
+  Object.assign(document, { pointerLockElement: canvas, exitPointerLock });
+  touch(stick, 'pointerdown', 1, 60, 120);
+  input.press('KeyA');
+  resetControls();
+  expect(stick.hasPointerCapture(1)).toBe(false);
+  expect(input.consume(true)).toMatchObject({ moveX: 0, moveZ: 0 });
+  touch(gas, 'pointerdown', 2);
+  resetControls();
+  expect(gas.hasPointerCapture(2)).toBe(false);
+  expect(input.consume()).toMatchObject({ moveX: 0, moveZ: 0 });
+  expect(exitPointerLock).not.toHaveBeenCalled();
+  window.dispatchEvent(new Event('blur'));
+  expect(exitPointerLock).toHaveBeenCalledOnce();
+});
+
+test('руль и газ с клавиатуры независимы, в пешем режиме диагональ нормируется', () => {
+  const input = createInput();
+  input.press('KeyW');
+  input.press('ArrowRight');
+  expect(input.consume(true)).toMatchObject({ moveX: 1, moveZ: 1 });
+  expect(input.consume().moveX).toBeCloseTo(Math.SQRT1_2);
+});
 
 test('нажатие кнопки действия и клавиши E попадают в одну очередь и не меняют обзор', () => {
   const input = createInput();

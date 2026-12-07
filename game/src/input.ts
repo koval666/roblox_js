@@ -13,11 +13,11 @@ export function createInput() {
     held.add(code);
   }
 
-  function consume(): Actions {
-    const down = (key: string, arrow: string) => Number(held.has(key) || held.has(arrow));
-    const x = stickX + down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft');
-    const z = stickZ + down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown');
-    const length = Math.max(1, Math.hypot(x, z));
+  function consume(driving = false): Actions {
+    const down = (key: string, arrow: string, control: string) => Number(held.has(key) || held.has(arrow) || held.has(control));
+    const x = stickX + down('KeyD', 'ArrowRight', 'right') - down('KeyA', 'ArrowLeft', 'left');
+    const z = stickZ + down('KeyW', 'ArrowUp', 'gas') - down('KeyS', 'ArrowDown', 'reverse');
+    const length = driving ? 1 : Math.max(1, Math.hypot(x, z));
     const actions = { moveX: x / length, moveZ: z / length, look, tilt, interactions };
     look = tilt = interactions = 0;
     return actions;
@@ -44,7 +44,25 @@ export function createInput() {
   };
 }
 
-export function bindInput(canvas: HTMLCanvasElement, input: ReturnType<typeof createInput>, stick: HTMLElement) {
+export function bindInput(canvas: HTMLCanvasElement, input: ReturnType<typeof createInput>, stick: HTMLElement,
+  controls: readonly HTMLElement[] = []) {
+  const touches = new Map<number, HTMLElement>();
+  for (const button of controls) {
+    const code = button.dataset.drive!;
+    button.addEventListener('pointerdown', event => {
+      button.setPointerCapture(event.pointerId);
+      touches.set(event.pointerId, button);
+      input.press(code);
+    });
+    function release(event: PointerEvent) {
+      if (touches.get(event.pointerId) !== button) return;
+      touches.delete(event.pointerId);
+      if (![...touches.values()].includes(button)) input.release(code);
+    }
+    button.addEventListener('pointerup', release);
+    button.addEventListener('pointercancel', release);
+    button.addEventListener('lostpointercapture', release);
+  }
   window.addEventListener('keydown', (event) => {
     if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.target instanceof HTMLElement &&
@@ -129,16 +147,24 @@ export function bindInput(canvas: HTMLCanvasElement, input: ReturnType<typeof cr
     drag = undefined;
   });
   function clearPointers() {
+    for (const [id, button] of touches) {
+      if (button.hasPointerCapture(id)) button.releasePointerCapture(id);
+      input.release(button.dataset.drive!);
+    }
+    touches.clear();
     clearStick();
     if (drag && canvas.hasPointerCapture(drag.pointerId)) canvas.releasePointerCapture(drag.pointerId);
     drag = undefined;
   }
-  function reset() {
-    if (document.pointerLockElement === canvas) document.exitPointerLock();
+  function resetControls() {
     clearPointers();
     input.reset();
   }
+  function reset() {
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+    resetControls();
+  }
   window.addEventListener('resize', clearPointers);
   window.addEventListener('blur', reset);
-  return reset;
+  return { reset, resetControls };
 }

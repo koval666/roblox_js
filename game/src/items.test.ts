@@ -54,7 +54,7 @@ test('из комнаты можно переключить только сво�
       step(world, use, 1 / 60);
       sync();
       expect(world.switches.filter(item => item.on)).toEqual([control]);
-      expect(actionLabel(control, world.player)).toBe('Выключить свет');
+      expect(actionLabel(control, world)).toBe('Выключить свет');
       expect(lamp.material).not.toBe(off);
       step(world, use, 1 / 60);
       sync();

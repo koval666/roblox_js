@@ -13,6 +13,7 @@ import { buildAvatar } from './avatar';
 import { buildRestPlaces } from './restView';
 import { buildCabinets } from './cabinetView';
 import { buildCarry } from './carryView';
+import { buildVehicles } from './vehicleView';
 import { segmentFraction } from './collision';
 import { buildStreet } from './streetView';
 import { buildDoors } from './doorView';
@@ -45,6 +46,7 @@ export function createView(engine: AbstractEngine, world: World) {
 
   buildStreet(scene, world.map);
   const syncDoors = buildDoors(scene, world.doors);
+  const syncVehicles = buildVehicles(scene, world.vehicles);
   const syncAvatar = buildAvatar(scene, matte);
   buildRestPlaces(scene, world.places);
   const syncCabinets = buildCabinets(scene, world.cabinets);
@@ -88,24 +90,26 @@ export function createView(engine: AbstractEngine, world: World) {
   const target = Vector3.Zero();
   function sync(focus = currentTarget(world)) {
     syncDoors();
+    syncVehicles();
     syncCabinets();
     for (const syncCarry of tables) syncCarry(player.held);
     for (const syncLamp of lamps) syncLamp();
-    const { x, y, z } = player;
+    const { x, y, z } = world.driving ?? player;
     target.set(x, y + 1, z);
     const horizontal = radius * Math.cos(world.pitch);
     // При работе с предметами смотрим через плечо, чтобы герой не заслонял ручки.
-    const shoulder = focus && !player.rest && focus.kind !== 'door' ? 0.5 : 0;
+    const shoulder = focus && !player.rest && focus.kind !== 'door' && focus.kind !== 'vehicle' ? 0.5 : 0;
     camera.position.set(
       x - horizontal * Math.sin(world.yaw - shoulder),
       target.y + radius * Math.sin(world.pitch),
       z - horizontal * Math.cos(world.yaw - shoulder),
     );
     // Оставляем место для ближней плоскости даже при косом взгляде вдоль стены.
-    const obstacles = player.rest ? world.walls.filter(wall => wall !== player.rest?.collider) : world.walls;
+    const own = world.driving ?? player.rest;
+    const obstacles = own ? world.walls.filter(wall => wall !== own.collider) : world.walls;
     const fraction = segmentFraction(target, camera.position, obstacles, 0.2);
     Vector3.LerpToRef(target, camera.position, fraction, camera.position);
-    syncAvatar(player, radius * fraction > 0.8);
+    syncAvatar(player, !world.driving && radius * fraction > 0.8);
     if (shoulder) {
       target.x += Math.sin(world.yaw) * 0.85;
       target.z += Math.cos(world.yaw) * 0.85;

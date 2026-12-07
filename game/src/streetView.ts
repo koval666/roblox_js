@@ -295,7 +295,8 @@ function buildSidewalk(draw: StreetGeometry, sidewalk: Sidewalk, road: Road) {
     + (sidewalk.z - road.z) * Math.cos(sidewalk.yaw)) || 1;
   const verge = away * (sidewalk.depth / 2 + 1.1);
   for (const side of [-1, 1]) {
-    const x = side * sidewalk.width * 0.27;
+    // У южного тротуара оставляем обзор припаркованных машин.
+    const x = side * sidewalk.width * (away < 0 ? 0.42 : 0.27);
     const y = sidewalk.height - 0.025;
     const tall = side > 0 ? 1.15 : 1;
     add('#8B6451', x, y + tall * 0.88, verge, 0.34, tall * 1.76, 0.34, 'trunk');

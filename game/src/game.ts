@@ -1,10 +1,12 @@
-import { walk } from './collision';
+import { playerHeight, playerRadius, segmentFraction, supportHeight, walk } from './collision';
 import { createRestPlaces, startRest, endRest, type RestPlace } from './rest';
 import { createCarrySet, toggleCarry, type CarryItem } from './carry';
 import { createCabinets, toggleCabinet, updateCabinets } from './cabinets';
 import { loadMap } from './map';
 import { findInteraction } from './interaction';
 import { createDoor, toggleDoor, updateDoor } from './doors';
+import { createVehicles, type Vehicle } from './vehicles';
+import { drive, enterCar, leaveCar } from './driving';
 import { houseCeiling, houseFloor, houseLevels, houseWalls, localBox, type WallBox } from './structures';
 
 const initialPitch = 0.22;
@@ -20,6 +22,7 @@ export function createWorld() {
   });
   const houses = map.objects.filter(object => object.type === 'house');
   const doors = houses.map(createDoor);
+  const vehicles = createVehicles();
   const switches = houses.map(house => {
     const box = localBox(house);
     const z = -house.depth / 2 + house.wallThickness;
@@ -33,13 +36,15 @@ export function createWorld() {
   const places = houses.filter(h => h.id === 'peach').flatMap(createRestPlaces);
   const tables = houses.filter(h => h.id === 'peach').map(createCarrySet);
   const cabinets = houses.filter(h => h.id === 'mint').flatMap(createCabinets);
-  walls.push(...[...doors, ...places, ...cabinets].map(item => item.collider), ...tables.map(set => set.table));
+  walls.push(...[...doors, ...places, ...cabinets, ...vehicles].map(item => item.collider), ...tables.map(set => set.table));
   return {
     map,
     doors,
     switches,
-    places, tables, cabinets,
-    targets: [...doors, ...switches, ...places, ...tables.flatMap(t => t.items), ...cabinets.flatMap(c => c.targets)],
+    places, tables, cabinets, vehicles,
+    driving: undefined as Vehicle | undefined,
+    exitBlocked: false,
+    targets: [...doors, ...switches, ...places, ...vehicles, ...tables.flatMap(t => t.items), ...cabinets.flatMap(c => c.targets)],
     walls,
     surfaces: walls.filter(wall => wall.surface),
     groundSize: 120,
@@ -51,8 +56,28 @@ export function createWorld() {
 
 export type World = ReturnType<typeof createWorld>;
 
+function safeSpawn(world: World) {
+  const { spawn } = world.map;
+  // Машины можно оставить прямо на старте. Ищем место рядом, не сдвигая их.
+  const obstacles = world.walls.filter(wall => !wall.surface);
+  for (let distance = 0; distance < world.groundSize; distance += playerRadius) {
+    for (const offset of [distance, -distance]) {
+      const x = spawn.x + offset;
+      if (Math.abs(x) > world.groundSize / 2 - playerRadius) continue;
+      const y = distance ? supportHeight({ ...spawn, x }, world.surfaces) : spawn.y;
+      const from = { x, y: y + playerRadius, z: spawn.z };
+      const to = { x, y: y + playerHeight - playerRadius, z: spawn.z };
+      if (segmentFraction(from, to, obstacles, playerRadius) === 1) return { ...spawn, x, y };
+    }
+  }
+  return spawn;
+}
+
 export function resetPlayer(world: World) {
-  Object.assign(world.player, world.map.spawn, { walkDistance: 0, rest: undefined, held: undefined });
+  if (world.driving) world.driving.speed = world.driving.steering = 0;
+  world.driving = undefined;
+  world.exitBlocked = false;
+  Object.assign(world.player, safeSpawn(world), { walkDistance: 0, rest: undefined, held: undefined });
   world.yaw = world.map.spawn.yaw;
   world.pitch = initialPitch;
 }
@@ -63,14 +88,20 @@ function outside(world: World) {
 }
 
 export function currentTarget(world: World) {
+  if (world.driving) return world.driving;
   if (world.player.rest) return world.player.rest;
   return findInteraction({ ...world.player, yaw: world.yaw }, world.targets, world.walls);
 }
 
-export function actionLabel(target: NonNullable<ReturnType<typeof currentTarget>>, player: World['player']) {
+export function actionLabel(target: NonNullable<ReturnType<typeof currentTarget>>, world: World) {
+  const { player } = world;
   if (player.rest) return 'Встать';
   switch (target.kind) {
     case 'door': return target.isOpen ? 'Закрыть дверь' : 'Открыть дверь';
+    case 'vehicle':
+      if (!world.driving) return 'За руль';
+      if (Math.abs(target.speed) > 0.01) return 'Сначала остановитесь';
+      return world.exitBlocked ? 'Выход перекрыт' : 'Выйти';
     case 'switch': return target.on ? 'Выключить свет' : 'Включить свет';
     case 'chair': return 'Сесть';
     case 'bed': return 'Лечь';
@@ -95,11 +126,16 @@ export interface Actions {
 export function step(world: World, actions: Actions, seconds: number) {
   if (outside(world)) return resetPlayer(world);
   const { player } = world;
+  const previousCar = world.driving;
   world.yaw += actions.look;
   for (let i = 0; i < actions.interactions; i++) {
     const target = currentTarget(world);
     if (!target) break;
     switch (target.kind) {
+      case 'vehicle':
+        if (world.driving) leaveCar(world);
+        else enterCar(world, target);
+        break;
       case 'door': toggleDoor(target, player); break;
       case 'switch': target.on = !target.on; break;
       case 'chair':
@@ -120,8 +156,11 @@ export function step(world: World, actions: Actions, seconds: number) {
   }
   for (const door of world.doors) updateDoor(door, player, seconds);
   updateCabinets(world.cabinets, seconds);
+  // Удерживаемое при посадке направление ещё относится к ходьбе, при выходе — к машине.
+  if (world.driving !== previousCar) return;
   // На нижнем пределе камера остаётся над землёй, на верхнем виден горизонтальный курс.
   world.pitch = Math.max(-0.08, Math.min(1.25, world.pitch + actions.tilt));
+  if (world.driving) return drive(world, actions.moveX, actions.moveZ, seconds);
   if (player.rest) return;
   const cos = Math.cos(world.yaw);
   const sin = Math.sin(world.yaw);
