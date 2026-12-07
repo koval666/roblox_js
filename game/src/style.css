@@ -136,10 +136,10 @@ button[value="resume"] { background: #167257; }
   transform: translate(var(--x, 0px), var(--y, 0px));
 }
 
-#jump { display: none; }
+#jump, #run { display: none; }
 
 @media (any-pointer: coarse) {
-  #jump:not([hidden]) {
+  #jump:not([hidden]), #run:not([hidden]) {
     display: grid;
     place-items: center;
     position: fixed;
@@ -152,6 +152,10 @@ button[value="resume"] { background: #167257; }
     box-shadow: inset 0 0 0 2px #ffffff88;
     touch-action: none;
   }
+  #run:not([hidden]) {
+    right: calc(env(safe-area-inset-right) + clamp(20px, 6vmin, 48px) + clamp(60px, 16vmin, 80px) + 12px);
+  }
+  #run:active { background: #147354ed; }
   #action {
     bottom: calc(env(safe-area-inset-bottom) + clamp(20px, 6vmin, 48px) + clamp(60px, 16vmin, 80px) + 12px);
     left: auto;

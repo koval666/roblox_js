@@ -23,14 +23,49 @@ function setup() {
   const gas = Object.assign(surface(), { dataset: { drive: 'gas' } });
   const left = Object.assign(surface(), { dataset: { drive: 'left' } });
   const handbrake = Object.assign(surface(), { dataset: { drive: 'handbrake' } });
+  const run = Object.assign(surface(), { dataset: { hold: 'run' } });
   const bindings = bindInput(canvas as unknown as HTMLCanvasElement, input, stick as unknown as HTMLElement,
-    [gas, left, handbrake] as unknown as HTMLElement[]);
-  return { canvas, stick, input, gas, left, handbrake, ...bindings };
+    [gas, left, handbrake, run] as unknown as HTMLElement[]);
+  return { canvas, stick, input, gas, left, handbrake, run, ...bindings };
 }
 
 function touch(target: EventTarget, type: string, pointerId: number, clientX = 0, clientY = 0) {
   target.dispatchEvent(Object.assign(new Event(type), { pointerId, clientX, clientY, pointerType: 'touch', button: 0 }));
 }
+
+test.each(['pointerup', 'pointercancel', 'lostpointercapture'])('%s завершает бег независимо от стика и обзора', end => {
+  const { input, stick, run, canvas } = setup();
+  touch(stick, 'pointerdown', 1, 60, 120);
+  touch(run, 'pointerdown', 2, 300, 100);
+  touch(run, 'pointermove', 2, 200, 100);
+  input.jump();
+  expect(input.consume()).toMatchObject({ moveZ: 1, run: true, look: expect.closeTo(-Math.PI / 4), jump: true });
+  touch(canvas, 'pointerdown', 3, 300, 100);
+  touch(canvas, 'pointermove', 3, 400, 100);
+  expect(input.consume()).toMatchObject({ moveZ: 1, run: true, look: expect.closeTo(Math.PI / 4), jump: false });
+  touch(run, end, 2);
+  touch(canvas, 'pointermove', 3, 300, 100);
+  expect(input.consume()).toMatchObject({ moveZ: 1, run: false, look: expect.closeTo(-Math.PI / 4) });
+});
+
+test('обе клавиши Shift и кнопка независимы, посадка, меню и потеря фокуса сбрасывают бег', () => {
+  const { input, run, reset, resetControls } = setup();
+  input.press('ShiftLeft');
+  input.press('ShiftRight');
+  input.release('ShiftLeft');
+  expect(input.consume().run).toBe(true);
+  touch(run, 'pointerdown', 2);
+  input.release('ShiftRight');
+  expect(input.consume().run).toBe(true);
+  expect(input.consume(true).run).toBe(false);
+  for (const clear of [resetControls, reset, () => window.dispatchEvent(new Event('blur'))]) {
+    input.press('ShiftLeft');
+    touch(run, 'pointerdown', 2);
+    clear();
+    expect(run.hasPointerCapture(2)).toBe(false);
+    expect(input.consume().run).toBe(false);
+  }
+});
 
 test('педаль и руль независимы, отмена жеста и потеря фокуса сбрасывают ввод', () => {
   const { input, gas, left } = setup();

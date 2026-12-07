@@ -27,7 +27,7 @@ import { walkingObstacles } from './carSteps';
 import { drive, enterCar, leaveCar } from './driving';
 import { createCarCamera, followCar } from './carCamera';
 import { parkVehicle } from './vehicleMotion';
-import { walkAndSwim } from './swim';
+import { walkAndSwim, walkSpeed } from './swim';
 import { houseCeiling, houseFloor, houseLevels, houseWalls, localBox, type WallBox } from './structures';
 
 const initialPitch = 0.22;
@@ -203,6 +203,7 @@ export interface Actions {
   tilt: number;
   interactions: number;
   jump?: boolean;
+  run?: boolean;
   handbrake?: boolean;
 }
 
@@ -271,11 +272,12 @@ export function step(world: World, actions: Actions, seconds: number) {
     player.grounded = false;
     player.verticalSpeed = jumpSpeed;
   }
-  const distance = 4 * seconds;
+  const speed = actions.run ? 7 : walkSpeed;
+  const distance = speed * seconds;
   const station = world.metro.station;
   const { walls, surfaces } = station ?? walkingObstacles(world, distance);
   const next = !station && world.location === 'island'
-    ? walkAndSwim(player, moveX, moveZ, walls, surfaces, seconds)
+    ? walkAndSwim(player, moveX, moveZ, walls, surfaces, seconds, speed)
     : walk(player, distance * moveX, distance * moveZ, walls, surfaces, seconds, station?.y);
   const { x, z } = next;
   const walked = Math.hypot(x - player.x, z - player.z);

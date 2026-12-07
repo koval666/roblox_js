@@ -23,6 +23,7 @@ export function createInput() {
     const actions = {
       moveX: x / length, moveZ: z / length, look, tilt, interactions,
       jump: !driving && jump,
+      run: !driving && (held.has('ShiftLeft') || held.has('ShiftRight') || held.has('run')),
       handbrake: driving && (held.has('Space') || held.has('handbrake')),
     };
     jump = false;
@@ -56,15 +57,22 @@ export function createInput() {
 export function bindInput(canvas: HTMLCanvasElement, input: ReturnType<typeof createInput>, stick: HTMLElement,
   controls: readonly HTMLElement[] = []) {
   const touches = new Map<number, HTMLElement>();
+  let drag: PointerEvent | undefined;
+  const controlCode = (button: HTMLElement) => button.dataset.hold ?? button.dataset.drive!;
   for (const button of controls) {
-    const code = button.dataset.drive!;
+    const code = controlCode(button);
     button.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
       button.setPointerCapture(event.pointerId);
       touches.set(event.pointerId, button);
       input.press(code);
+      // Поворот с кнопки бега оставляет свободным палец для прыжка.
+      if (code === 'run' && !drag) drag = event;
     });
+    if (code === 'run') button.addEventListener('pointermove', moveDrag);
     function release(event: PointerEvent) {
       if (touches.get(event.pointerId) !== button) return;
+      endDrag(event);
       touches.delete(event.pointerId);
       if (![...touches.values()].includes(button)) input.release(code);
     }
@@ -123,14 +131,14 @@ export function bindInput(canvas: HTMLCanvasElement, input: ReturnType<typeof cr
   stick.addEventListener('pointercancel', endStick);
   stick.addEventListener('lostpointercapture', endStick);
 
-  let drag: PointerEvent | undefined;
   function rotate(dx: number, dy: number) {
     const scale = Math.PI / Math.max(1, canvas.clientWidth);
     input.orbit(dx * scale, dy * scale);
   }
 
   canvas.addEventListener('pointerdown', async (event) => {
-    if (drag || event.button !== 0 || document.pointerLockElement === canvas) return;
+    if (event.button !== 0 || document.pointerLockElement === canvas) return;
+    if (drag && !touches.has(drag.pointerId)) return;
     if (event.pointerType === 'touch' && event.clientX < canvas.clientWidth / 2) return;
     canvas.setPointerCapture(event.pointerId);
     drag = event;
@@ -142,11 +150,12 @@ export function bindInput(canvas: HTMLCanvasElement, input: ReturnType<typeof cr
       }
     }
   });
-  canvas.addEventListener('pointermove', (event) => {
+  function moveDrag(event: PointerEvent) {
     if (event.pointerId !== drag?.pointerId || document.pointerLockElement === canvas) return;
     rotate(event.clientX - drag.clientX, event.clientY - drag.clientY);
     drag = event;
-  });
+  }
+  canvas.addEventListener('pointermove', moveDrag);
   function endDrag(event: PointerEvent) {
     if (event.pointerId === drag?.pointerId) drag = undefined;
   }
@@ -162,7 +171,7 @@ export function bindInput(canvas: HTMLCanvasElement, input: ReturnType<typeof cr
   function clearPointers() {
     for (const [id, button] of touches) {
       if (button.hasPointerCapture(id)) button.releasePointerCapture(id);
-      input.release(button.dataset.drive!);
+      input.release(controlCode(button));
     }
     touches.clear();
     clearStick();

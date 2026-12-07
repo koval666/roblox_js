@@ -18,7 +18,7 @@
       </svg>
     </button>
     <div id="screen-hint" role="status" hidden></div>
-    <canvas id="game" aria-label="Ходьба — WASD, стрелки или стик слева. Для обзора проведите пальцем справа или нажмите на сцену и двигайте мышью. Esc освобождает курсор."></canvas>
+    <canvas id="game" aria-label="Ходьба — WASD, стрелки или стик слева. Для бега удерживайте Shift или кнопку «Бег». Для обзора проведите пальцем справа или нажмите на сцену и двигайте мышью. Esc освобождает курсор."></canvas>
     <div id="stick" aria-hidden="true"></div>
     <div id="drive" hidden>
       <output aria-label="Скорость"></output>
@@ -37,6 +37,7 @@
         <path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
       </svg>
     </button>
+    <button id="run" data-hold="run" aria-label="Бег (удерживать)">Бег</button>
     <button id="jump" aria-label="Прыгнуть">
       <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M7 14 16 5l9 9M16 6v15M6 26h20"/>

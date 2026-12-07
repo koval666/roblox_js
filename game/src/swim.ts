@@ -4,15 +4,17 @@ import { parkPoolBounds, parkWaterAt } from './park';
 import type { WallBox } from './structures';
 
 type Walker = ReturnType<typeof walk> & { swimming: boolean };
+export const walkSpeed = 4;
 
 export function walkAndSwim(
   from: Walker, moveX: number, moveZ: number, walls: readonly WallBox[], surfaces: readonly WallBox[], seconds: number,
+  landSpeed = walkSpeed,
 ) {
   const count = Math.max(1, Math.ceil(seconds * 60));
   const dt = seconds / count;
   let position = from;
   for (let i = 0; i < count; i++) {
-    const distance = (position.swimming ? 3.2 : 4) * dt;
+    const distance = (position.swimming ? 3.2 : landSpeed) * dt;
     const next = walk(position, distance * moveX, distance * moveZ, walls, surfaces, dt);
     const water = next.grounded && atWaterLevel(next);
     position = { ...next, swimming: water };

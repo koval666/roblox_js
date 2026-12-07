@@ -27,12 +27,19 @@ const stick = document.querySelector<HTMLElement>('#stick')!;
 const drive = document.querySelector<HTMLElement>('#drive')!;
 const speed = drive.querySelector('output')!;
 const recover = document.querySelector<HTMLButtonElement>('[value="recover"]')!;
-const { reset: resetInput, resetControls } = bindInput(canvas, input, stick, Array.from(drive.querySelectorAll<HTMLElement>('[data-drive]')));
+const controls = Array.from(document.querySelectorAll<HTMLElement>('[data-drive], [data-hold]'));
+const { reset: resetInput, resetControls } = bindInput(canvas, input, stick, controls);
 const loop = createLoop((seconds) => {
   const car = world.driving;
-  step(world, input.consume(!!car), seconds);
-  if (car !== world.driving) {
+  const rest = world.player.rest;
+  const resets = world.resets;
+  const actions = input.consume(!!car);
+  if (rest) actions.run = false;
+  step(world, actions, seconds);
+  if (car !== world.driving || rest !== world.player.rest || resets !== world.resets) {
     resetControls();
+  }
+  if (car !== world.driving) {
     drive.hidden = recover.hidden = !world.driving;
     stick.hidden = !!world.driving;
   }
@@ -44,6 +51,7 @@ const syncMetro = bindMetroPanel(id => {
 const notice = menu.querySelector('p')!;
 const action = document.querySelector<HTMLButtonElement>('#action')!;
 const jump = document.querySelector<HTMLButtonElement>('#jump')!;
+const run = document.querySelector<HTMLButtonElement>('#run')!;
 jump.addEventListener('pointerdown', event => {
   if (event.button === 0) input.jump();
 });
@@ -90,8 +98,8 @@ engine.runRenderLoop(() => {
   const { station, ride, arrived } = world.metro;
   syncMetro(world.player.rest ? (ride?.from ?? station)?.name : undefined,
     stations, ride?.to.name, ride?.progress ?? 0, !!arrived);
-  const hideJump = !!(world.driving || world.player.rest || world.player.swimming);
-  if (jump.hidden !== hideJump) jump.hidden = hideJump;
+  const hideFootControls = !!(world.driving || world.player.rest || world.player.swimming);
+  if (jump.hidden !== hideFootControls) jump.hidden = run.hidden = hideFootControls;
   view.sync(target, seconds);
   if (world.driving) {
     const value = Math.round(world.driving.speed * 3.6) + ' км/ч';
