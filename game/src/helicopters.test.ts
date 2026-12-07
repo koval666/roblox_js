@@ -1,15 +1,86 @@
+import { Ray } from '@babylonjs/core/Culling/ray';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { expect, test } from 'vitest';
-import { createWorld, currentTarget, step } from './game';
+import { fly, recoverFlight } from './flight';
+import { createWorld, currentTarget, resetPlayer, step } from './game';
 import {
   createHelicopters, enterHelicopter, helicopterExits, leaveHelicopter, pilotSeat, syncHelicopter,
 } from './helicopters';
 import { landingClear, roofAccess } from './roofs';
 import { buildHelicopters } from './roofsView';
+import { createView } from './view';
 
 const idle = { moveX: 0, moveZ: 0, look: 0, tilt: 0, interactions: 0 };
+
+test('один пилот виден через кабину в полёте и на земле, после выхода и сброса снова идёт с тенью', () => {
+  const engine = new NullEngine();
+  try {
+    const world = createWorld('island');
+    const { scene, sync } = createView(engine, world);
+    const avatar = scene.getTransformNodeByName('player')!;
+    const head = scene.getMeshByName('head')!;
+    const shade = scene.getMeshByName('shade')!;
+    const knee = scene.getTransformNodeByName('leftKnee')!;
+    const leg = scene.getTransformNodeByName('leftLeg')!;
+    for (const h of world.helicopters) {
+      const hull = scene.getMeshByName(h.id)!;
+      const glass = scene.getMeshByName(h.id + '-glass')!;
+      function checkPilot() {
+        sync();
+        expect(scene.meshes.filter(mesh => mesh.name === 'head' && mesh.isEnabled())).toHaveLength(1);
+        expect(shade.isEnabled()).toBe(false);
+        expect(knee.rotation.x).toBeCloseTo(Math.PI / 2);
+        expect(leg.rotation.x).toBeCloseTo(-Math.PI / 2);
+        expect(avatar.rotation.y).toBe(h.yaw);
+        const seat = pilotSeat(h);
+        expect(avatar.position.asArray()).toEqual([seat.x, seat.y, seat.z]);
+        hull.computeWorldMatrix(true);
+        glass.computeWorldMatrix(true);
+        expect(glass.material!.alpha).toBeLessThan(1);
+        for (const mesh of avatar.getChildMeshes()) {
+          if (!mesh.isEnabled()) continue;
+          mesh.computeWorldMatrix(true);
+          const bounds = mesh.getBoundingInfo().boundingBox;
+          expect(bounds.minimumWorld.y).toBeGreaterThan(h.y + 0.59);
+          expect(bounds.maximumWorld.y).toBeLessThan(h.y + 2.37);
+        }
+        const target = head.getAbsolutePosition();
+        for (const angle of [0, Math.PI / 2, Math.PI]) {
+          const outward = new Vector3(Math.sin(h.yaw + angle), 0, Math.cos(h.yaw + angle));
+          const ray = new Ray(target.add(outward.scale(6)), outward.negate(), 6);
+          expect(ray.intersectsMesh(glass).hit).toBe(true);
+          expect(ray.intersectsMesh(hull).hit).toBe(false);
+        }
+      }
+      enterHelicopter(world, h);
+      checkPilot();
+      fly(world, 1, 1, 1, 0.6);
+      expect(h.airborne).toBe(true);
+      checkPilot();
+      expect(recoverFlight(world)).toBe(true);
+      checkPilot();
+      leaveHelicopter(world);
+      sync();
+      expect(knee.rotation.x).toBe(0);
+      expect(shade.isEnabled()).toBe(true);
+      enterHelicopter(world, h);
+      fly(world, 0, 0, 1, 0.3);
+      sync();
+      resetPlayer(world);
+      sync();
+      expect(avatar.isEnabled()).toBe(true);
+      expect(shade.isEnabled()).toBe(true);
+      expect(knee.rotation.x).toBe(0);
+      step(world, { ...idle, moveZ: 1 }, 0.1);
+      sync(undefined, 0.1);
+      expect(leg.rotation.x).toBeGreaterThan(0);
+    }
+  } finally {
+    engine.dispose();
+  }
+});
 
 for (const { pad, foot, side } of roofAccess.filter(({ pad }) => pad.id !== 'town-police-pad')) {
   test(pad.id + ' — от лестницы можно дойти до кабины, сесть и выйти', () => {

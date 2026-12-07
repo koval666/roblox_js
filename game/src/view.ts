@@ -183,7 +183,8 @@ export function createView(engine: AbstractEngine, world: World) {
     const animate = onFoot && wasOnFoot && previousResets === world.resets;
     // У стены рюкзак закрывает обзор. При взгляде сверху герой занимает меньше места.
     const hideDistance = 0.8 + 1.8 * Math.cos(world.pitch) ** 2;
-    syncAvatar(player, !world.driving && !world.piloting && radius * fraction > hideDistance, animate ? seconds : undefined, onFoot);
+    const showAvatar = !world.driving && radius * fraction > hideDistance;
+    syncAvatar(player, showAvatar, animate ? seconds : undefined, onFoot, !!world.piloting);
     previousResets = world.resets;
     wasOnFoot = onFoot;
     if (shoulder) {

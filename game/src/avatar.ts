@@ -80,9 +80,11 @@ export function buildAvatar(scene: Scene, matte: (name: string, color: string) =
 
   let jump = 0;
   let stroke = 0;
-  return (player: World['player'], visible = true, seconds?: number, onFoot = visible) => {
+  return (player: World['player'], visible = true, seconds?: number, onFoot = visible, piloting = false) => {
     const { rest, swimming } = player;
-    const sitting = rest?.kind === 'chair';
+    // В кабине координаты игрока уже совпадают с верхом кресла.
+    const seatHeight = piloting ? 0 : rest?.kind === 'chair' ? rest.surfaceHeight : undefined;
+    const sitting = seatHeight !== undefined;
     const lying = rest?.kind === 'bed';
     root.setEnabled(visible);
     root.position.set(player.x, player.y, player.z);
@@ -90,12 +92,12 @@ export function buildAvatar(scene: Scene, matte: (name: string, color: string) =
     if (onFoot && !rest && player.grounded && !swimming) {
       shade.project(player, root.rotation.y, 0.59, 0.43, 0.6);
     } else shade.hide();
-    const airborne = !rest && !player.grounded && !swimming;
+    const airborne = !piloting && !rest && !player.grounded && !swimming;
     if (seconds === undefined) jump = airborne ? 1 : 0;
     else jump = Math.max(0, Math.min(1, jump + (airborne ? 1 : -1) * seconds * 10));
-    backpack.setEnabled(!lying);
-    pocket.setEnabled(!lying);
-    badge.setEnabled(!lying);
+    backpack.setEnabled(!lying && !piloting);
+    pocket.setEnabled(!lying && !piloting);
+    badge.setEnabled(!lying && !piloting);
     body.rotation.x = lying ? -Math.PI / 2 : 0;
     left.knee.rotation.x = right.knee.rotation.x = sitting ? Math.PI / 2 : 0.9 * jump;
     left.leg.position.y = right.leg.position.y = sitting ? 0.87 : 0.75;
@@ -112,10 +114,10 @@ export function buildAvatar(scene: Scene, matte: (name: string, color: string) =
       return;
     }
     if (sitting) {
-      body.position.set(0, rest.surfaceHeight - 0.72, 0.1);
+      body.position.set(0, seatHeight - 0.72, piloting ? 0 : 0.1);
       left.leg.rotation.x = right.leg.rotation.x = -Math.PI / 2;
-      left.arm.rotation.x = -0.22;
-      right.arm.rotation.x = player.held ? -Math.PI / 2 : -0.22;
+      left.arm.rotation.x = piloting ? -1.12 : -0.22;
+      right.arm.rotation.x = player.held ? -Math.PI / 2 : left.arm.rotation.x;
       return;
     }
     if (lying) body.position.set(0, rest.surfaceHeight + 0.26, 0.99);

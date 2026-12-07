@@ -29,25 +29,31 @@ export function buildHelicopters(scene: Scene, helicopters: readonly Helicopter[
   const models = helicopters.map(h => {
     const body = geometry();
     const paint = h.color;
-    const glass = '#284458';
     for (const side of [-1, 1]) {
       body.tile(side * skid.offset, 0, 0, skid.width, 0.13, skid.length, steel);
-      for (const z of [-1, 1]) body.tile(side * skid.offset, 0.13, z, skid.width, 0.55, skid.width, steel);
-      body.tile(side * 1.02, 1.26, -0.94, 0.08, 0.86, 1.32, glass);
-      body.tile(side * 0.96, 0.78, 1.58, 0.1, 1.47, 0.13, paint);
+      for (const z of [-1, 1]) body.tile(side * skid.offset, 0.13, z, skid.width, 0.28, skid.width, steel);
+      for (const z of [-1.88, 1.88]) body.tile(side * 0.95, 0.59, z, 0.12, 1.78, 0.14, paint);
+      body.tile(side * 0.95, 2.37, 0, 0.12, 0.11, 3.9, paint);
+      body.tile(side * 0.44, 1.29, -4.29, 0.13, 0.98, 0.47, paint);
     }
-    body.tile(0, 0.55, 0, 2.02, 0.23, 3.9, paint);
-    body.tile(0, 0.78, -1.05, 2.02, 1.59, 1.8, paint);
-    body.tile(0, 2.17, 0.86, 2.02, 0.2, 2.14, paint);
-    body.tile(0, 0.78, pilotOffset, 0.86, 0.16, 0.81, steel);
-    body.tile(0, 0.94, pilotOffset - 0.37, 0.86, 0.75, 0.13, steel);
-    body.tile(0, 1.15, 1.97, 1.82, 1.02, 0.73, glass);
-    body.tile(0, 0.73, 2.08, 1.88, 0.45, 0.72, paint);
-    body.tile(0, 1.47, -3, 0.53, 0.51, 2.8, paint);
-    body.tile(0, 1.66, -4.29, 0.23, 1.37, 0.47, paint);
-    body.tile(0, 2.37, 0, 0.17, 0.56, 0.17, steel);
+    body.tile(0, 0.41, 0, 2.02, 0.18, 3.9, paint);
+    body.tile(0, 0.59, -1.05, 2.02, 0.87, 1.8, paint);
+    body.tile(0, 2.37, 0, 1.78, 0.11, 0.48, paint);
+    body.tile(0, 0.59, pilotOffset - 0.13, 0.86, 0.35, 0.46, steel);
+    body.tile(0, 0.94, pilotOffset - 0.3, 0.86, 0.36, 0.12, steel);
+    body.tile(0, 0.59, 1.99, 1.88, 0.56, 0.9, paint);
+    body.tile(0, 1.03, -3.13, 0.53, 0.43, 2.36, paint);
+    body.tile(0, 1.22, -4.29, 1.05, 0.13, 0.48, steel);
+    body.tile(0, 2.48, 0, 0.17, 0.45, 0.17, steel);
     const root = body.finish(scene, h.id);
     root.unfreezeWorldMatrix();
+    // Одна прозрачная оболочка, включая верхнее окно для камеры над хвостом.
+    const glass = geometry();
+    glass.tile(0, 0.59, 0, 1.92, 1.78, 3.8, '#72B9D1');
+    const canopy = glass.finish(scene, h.id + '-glass');
+    canopy.material!.alpha = 0.22;
+    canopy.unfreezeWorldMatrix();
+    canopy.parent = root;
     const blades = geometry();
     for (const yaw of [0, Math.PI / 2]) blades.tile(0, 2.93, 0, 8.45, 0.08, 0.2, steel, yaw);
     const rotor = blades.finish(scene, h.id + '-rotor');
