@@ -47,17 +47,37 @@ button:active {
   scale: 0.96;
 }
 
-#menu, #action {
+#menu, #fullscreen, #action {
   position: fixed;
   box-shadow: 0 3px 0 #13213659, inset 0 0 0 1px #ffffff42;
 }
 
-#menu {
+#menu, #fullscreen {
   left: calc(env(safe-area-inset-left) + 16px);
   top: calc(env(safe-area-inset-top) + 16px);
   width: 46px;
   display: grid;
   place-items: center;
+}
+
+#fullscreen {
+  left: calc(env(safe-area-inset-left) + 70px);
+}
+
+#fullscreen .shrink, #fullscreen.active .expand { display: none; }
+#fullscreen.active .shrink { display: inline; }
+
+#screen-hint {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 76px);
+  left: calc(env(safe-area-inset-left) + 16px);
+  max-width: min(310px, 75vw);
+  background: #17293df5;
+  color: white;
+  border-radius: 15px;
+  line-height: 1.4;
+  padding: 12px 16px;
+  pointer-events: none;
 }
 
 #action {

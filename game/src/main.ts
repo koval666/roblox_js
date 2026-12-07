@@ -1,3 +1,4 @@
+import { bindFullscreen } from './fullscreen';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { actionLabel, createWorld, currentTarget, resetPlayer, step } from './game';
 import { bindInput, createInput } from './input';
@@ -6,6 +7,7 @@ import { createView } from './view';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const startup = document.querySelector<HTMLElement>('#startup')!;
+bindFullscreen(document.querySelector<HTMLButtonElement>('#fullscreen')!, document.querySelector<HTMLElement>('#screen-hint')!);
 if (!Engine.isSupported()) {
   startup.textContent = 'Не удалось включить WebGL. Проверьте аппаратное ускорение или откройте игру в другом браузере.';
   throw new Error('WebGL unavailable');
