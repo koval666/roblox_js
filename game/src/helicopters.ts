@@ -1,3 +1,4 @@
+import { createChaseCamera } from './chaseCamera';
 import { playerRadius, segmentFraction, supportHeight } from './collision';
 import type { World } from './game';
 import type { Pose } from './map';
@@ -65,6 +66,7 @@ export function enterHelicopter(world: World, h: Helicopter) {
   const { player } = world;
   if (world.piloting || world.driving || player.rest || player.swimming || !player.grounded || h.airborne) return;
   world.piloting = h;
+  world.chaseCamera = createChaseCamera();
   world.yaw = h.yaw;
   world.pitch = 0.32;
   world.exitBlocked = false;

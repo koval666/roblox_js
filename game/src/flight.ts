@@ -1,3 +1,4 @@
+import { createChaseCamera } from './chaseCamera';
 import { supportHeight } from './collision';
 import type { World } from './game';
 import { availableExit, pilotSeat, syncHelicopter, type Helicopter } from './helicopters';
@@ -108,7 +109,6 @@ export function fly(world: World, moveX: number, moveZ: number, lift: number, se
       if (!gap) break;
     } else {
       h.speed = speed;
-      world.yaw += turn;
     }
     const vy = approach(h.verticalSpeed, lift * climbRate, 14 * dt);
     const y = h.y + (h.verticalSpeed + vy) * dt / 2;
@@ -143,6 +143,7 @@ export function recoverFlight(world: World) {
     syncHelicopter(h);
     Object.assign(world.player, pilotSeat(h), { grounded: true, verticalSpeed: 0 });
     world.yaw = h.yaw;
+    world.chaseCamera = createChaseCamera();
     world.pitch = 0.32;
     world.exitBlocked = false;
     return true;

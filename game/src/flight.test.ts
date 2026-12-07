@@ -53,7 +53,7 @@ test('больница → полиция, инерция и зависание 
   function route(fps: number) {
     const { world, h, other } = pilot();
     const points: (number | boolean)[][] = [];
-    world.yaw += 0.3;
+    const initialView = world.yaw;
     function command(turn: number, forward: number, lift: number, duration: number) {
       for (let i = 1; i <= duration * fps; i++) {
         fly(world, turn, forward, lift, 1 / fps);
@@ -64,7 +64,7 @@ test('больница → полиция, инерция и зависание 
       }
     }
     command(-1, 0, 1, 1);
-    expect(world.yaw - h.yaw).toBeCloseTo(0.3);
+    expect(world.yaw).toBe(initialView);
     expect(h.rotorAngle).toBeGreaterThan(0);
     const height = h.y;
     leaveHelicopter(world);

@@ -1,7 +1,7 @@
 import { playerHeight, playerRadius, segmentFraction, supportHeight } from './collision';
 import { driverSeat, exitPoints, type Vehicle } from './vehicles';
 import type { World } from './game';
-import { createCarCamera } from './carCamera';
+import { createChaseCamera } from './chaseCamera';
 import { advanceVehicle, recoverVehicle } from './vehicleMotion';
 import { atWaterLevel, canDriveOnIsland } from './swim';
 
@@ -10,7 +10,7 @@ export function recoverCar(world: World) {
   const canDrive = world.location === 'island' ? canDriveOnIsland : undefined;
   if (!car || !recoverVehicle(car, world.walls, world.surfaces, world.groundSize, canDrive)) return false;
   Object.assign(world.player, driverSeat(car));
-  world.carCamera = createCarCamera();
+  world.chaseCamera = createChaseCamera();
   world.yaw = car.yaw;
   world.pitch = 0.32;
   world.exitBlocked = false;
@@ -29,7 +29,7 @@ export function drive(world: World, steer: number, throttle: number, seconds: nu
 export function enterCar(world: World, car: Vehicle) {
   if (world.driving || world.player.rest || world.player.swimming) return;
   world.driving = car;
-  world.carCamera = createCarCamera();
+  world.chaseCamera = createChaseCamera();
   world.yaw = car.yaw;
   world.pitch = 0.32;
   Object.assign(world.player, driverSeat(car), { walkDistance: 0 });

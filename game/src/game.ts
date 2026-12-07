@@ -26,7 +26,7 @@ import { createDoor, toggleDoor, updateDoor } from './doors';
 import { createVehicles, type Vehicle } from './vehicles';
 import { walkingObstacles } from './carSteps';
 import { drive, enterCar, leaveCar } from './driving';
-import { createCarCamera, followCar } from './carCamera';
+import { createChaseCamera, followVehicle } from './chaseCamera';
 import { createHelicopters, enterHelicopter, helicopterTarget, leaveHelicopter, type Helicopter } from './helicopters';
 import { fly, resetFlight } from './flight';
 import { parkVehicle } from './vehicleMotion';
@@ -98,7 +98,7 @@ export function createWorld(location: 'street' | 'island' = 'street') {
     places, tables, cabinets, vehicles, furnished, publicFurnished,
     driving: undefined as Vehicle | undefined,
     helicopters, piloting: undefined as Helicopter | undefined,
-    carCamera: createCarCamera(),
+    chaseCamera: createChaseCamera(),
     exitBlocked: false,
     metro: {} as MetroState,
     targets: [...doors, ...switches, ...places, ...fixedSeats, ...vehicles, ...helicopters.map(helicopterTarget), ...(island ? ladders : []),
@@ -275,13 +275,10 @@ export function step(world: World, actions: Actions, seconds: number) {
   if (world.driving !== previousCar) return;
   // На нижнем пределе камера остаётся над землёй, на верхнем виден горизонтальный курс.
   world.pitch = Math.max(-0.08, Math.min(1.25, world.pitch + actions.tilt));
-  if (world.piloting) {
-    fly(world, actions.moveX, actions.moveZ, actions.lift ?? 0, seconds);
-    return;
-  }
-  if (world.driving) {
-    drive(world, actions.moveX, actions.moveZ, seconds, actions.handbrake);
-    followCar(world, actions.look !== 0 || actions.tilt !== 0, seconds);
+  if (world.piloting || world.driving) {
+    if (world.piloting) fly(world, actions.moveX, actions.moveZ, actions.lift ?? 0, seconds);
+    else drive(world, actions.moveX, actions.moveZ, seconds, actions.handbrake);
+    followVehicle(world, actions.look !== 0 || actions.tilt !== 0, seconds);
     return;
   }
   if (player.rest) return;
