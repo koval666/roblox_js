@@ -1,8 +1,7 @@
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { buildLabels } from './labelsView';
 import { geometry } from './parkView';
-import { ambulancePad, ambulanceSign, busStops, parkedAmbulance, parkingSign, plazaParking } from './stops';
+import { ambulancePad, ambulanceSign, busStops, parkingSign, plazaParking } from './stops';
 import { localBox } from './structures';
 
 type Geometry = ReturnType<typeof geometry>;
@@ -11,7 +10,6 @@ const metal = '#354D59';
 const blue = '#325E83';
 const glass = '#8FBEC5';
 const cream = '#F3EEDB';
-const red = '#B24751';
 
 function shelterDetails(scene: Scene, { shelter, bench, screen, busPlate, stopMap }: (typeof busStops)[number]) {
   const { id, width, height, depth } = shelter;
@@ -77,37 +75,6 @@ function ambulanceDetails(draw: Geometry) {
   for (const x of [0.53, 4.25]) line(x, -0.52, 0.11, 5.9, '#F9D784');
   draw.box(ambulanceSign.post, metal);
   draw.box(ambulanceSign.label, ambulanceSign.label.background);
-
-  const van = localBox(parkedAmbulance);
-  draw.box(van(0, 0.38, 0, 2.02, 0.55, 4.63), cream);
-  draw.box(van(0, 0.47, -0.71, 2.1, 1.9, 3.26), cream);
-  draw.box(van(0, 2.37, -0.72, 2, 0.09, 3.12), '#E2E5DF');
-  draw.box(van(0, 0.68, 1.37, 1.92, 1.07, 1.72), cream);
-  draw.box(van(0, 1.01, 2, 1.95, 0.19, 0.68), cream);
-  draw.box(van(0, 1.24, 1.98, 1.70, 0.39, 0.075), '#456375');
-  draw.box(van(0, 1.70, 1.16, 1.91, 0.16, 1.65), cream);
-  draw.box(van(0, 2.45, 0.68, 1.42, 0.12, 0.23), blue);
-  draw.box(van(0, 0.42, 2.33, 1.98, 0.16, 0.075), metal);
-  draw.box(van(0, 0.42, -2.32, 2.08, 0.16, 0.07), metal);
-  draw.box(van(0, 1.07, -2.345, 2.07, 0.22, 0.04), red);
-  draw.box(van(0, 0.62, -2.367, 0.028, 1.59, 0.032), '#828F94');
-  for (const side of [-1, 1]) {
-    const x = 1.05 * side;
-    draw.box(van(x, 1.05, -0.66, 0.023, 0.24, 3.2), red);
-    draw.box(van(x, 1.59, -0.67, 0.024, 0.48, 0.15), red);
-    draw.box(van(x, 1.755, -0.67, 0.028, 0.15, 0.5), red);
-    draw.box(van(side * 0.962, 1.25, 1.32, 0.025, 0.43, 0.92), '#456375');
-    draw.box(van(side * 0.67, 0.81, 2.326, 0.43, 0.18, 0.054), '#FFF8C9');
-    draw.box(van(side * 0.84, 0.82, -2.363, 0.23, 0.19, 0.045), red);
-    for (const z of [-1.48, 1.61]) {
-      const point = (u: number, y: number) => {
-        const pose = van(u * side, y, z, 0, 0, 0);
-        return new Vector3(pose.x, pose.y, pose.z);
-      };
-      draw.beam(point(0.78, 0.34), point(1.05, 0.34), 0.68, 0.68, '#252D33', 16);
-      draw.beam(point(1.05, 0.34), point(1.059, 0.34), 0.34, 0.34, '#9BA4AA', 12);
-    }
-  }
 }
 
 export function buildStops(scene: Scene) {

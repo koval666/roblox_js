@@ -1,6 +1,7 @@
 import { playerRadius, supportHeight } from './collision';
 import type { InteractionTarget } from './interaction';
 import type { Pose } from './map';
+import { ambulanceSpawn } from './stops';
 import type { WallBox } from './structures';
 
 export interface VehicleModel {
@@ -59,6 +60,15 @@ const van: VehicleModel = {
   },
 };
 
+export const ambulance: VehicleModel = {
+  ...van, width: 2.14, depth: 4.78, height: 2.57,
+  wheelRadius: 0.34, wheelWidth: 0.22, track: 1.88, wheelbase: 3.09,
+  driver: { x: -0.44, y: 0.88, z: 1.05, yaw: 0 },
+  cabin: {
+    ...van.cabin, beltHeight: 1.05, frontBase: 1.98, frontRoof: 1.98, rearBase: -2.34, rearRoof: -2.34,
+  },
+};
+
 const parked = [
   { id: 'sedan-east', model: sedan, color: '#268885', x: 10, y: 0.01, z: -2, yaw: Math.PI / 2 },
   { id: 'compact-west', model: compact, color: '#BC3943', x: -12, y: 0.01, z: -2, yaw: -Math.PI / 2 },
@@ -84,8 +94,12 @@ export interface Vehicle extends InteractionTarget {
   wheelAngle: number;
 }
 
-export function createVehicles(): Vehicle[] {
-  return parked.map(({ id, model, color, ...pose }) => {
+export function createVehicles(location: 'street' | 'island' = 'street'): Vehicle[] {
+  const fleet = location === 'island' ? [
+    ...parked.map((car, i) => ({ ...car, x: 22.8, z: 1 + i * 7, yaw: 0 })),
+    { ...ambulanceSpawn, id: 'hospital-ambulance', model: ambulance, color: '#F3EEDB' },
+  ] : parked;
+  return fleet.map(({ id, model, color, ...pose }) => {
     const { width, depth, height } = model;
     return {
       id, color, ...pose, kind: 'vehicle', model,

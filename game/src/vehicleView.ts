@@ -8,7 +8,8 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { WallBox } from './structures';
 import { buildTransportShadow } from './transportShadow';
-import type { Vehicle } from './vehicles';
+import { ambulance, type Vehicle } from './vehicles';
+import { buildAmbulanceBody } from './ambulanceView';
 
 type Point = [x: number, y: number, z: number];
 
@@ -47,7 +48,6 @@ export function buildVehicles(scene: Scene, vehicles: readonly Vehicle[], surfac
     const halfDepth = depth / 2;
     const belt = cabin.beltHeight;
     const roof = height - cabin.roofRise;
-    const paint = material(`${id}-paint`, vehicle.color, 0.23);
     const root = new TransformNode(id, scene);
     const batches = new Map<StandardMaterial, Mesh[]>();
 
@@ -104,6 +104,43 @@ export function buildVehicles(scene: Scene, vehicles: readonly Vehicle[], surfac
       batches.clear();
     }
 
+    const wheels = [];
+    for (const axle of [-1, 1]) {
+      for (const side of [-1, 1]) {
+        const pivot = new TransformNode(`${id}-axle-${axle}-${side}`, scene);
+        pivot.parent = root;
+        pivot.position.set(side * track / 2, wheelRadius, axle * wheelbase / 2);
+        const roll = new TransformNode(`${pivot.name}-wheel`, scene);
+        roll.parent = pivot;
+
+        function disc(name: string, surface: StandardMaterial, radius: number, thickness: number, center = 0) {
+          const mesh = cylinder(name, surface, [side * center, 0, 0], radius, thickness);
+          mesh.rotation.z = Math.PI / 2;
+        }
+
+        disc('tire', rubber, wheelRadius * 0.96, wheelWidth);
+        disc('tread', rubber, wheelRadius, wheelWidth * 0.68);
+        disc('rim', alloy, wheelRadius * 0.68, 0.018, wheelWidth / 2);
+        disc('rim-inset', trim, wheelRadius * 0.54, 0.012, wheelWidth / 2 + 0.011);
+        disc('hub', alloy, wheelRadius * 0.205, 0.016, wheelWidth / 2 + 0.02);
+        for (let spoke = 0; spoke < 5; spoke++) {
+          const angle = spoke * Math.PI * 2 / 5;
+          const r = wheelRadius * 0.365;
+          const mesh = box('spoke', alloy, [side * (wheelWidth / 2 + 0.02), r * Math.cos(angle), r * Math.sin(angle)],
+            [0.017, wheelRadius * 0.49, wheelRadius * 0.084]);
+          mesh.rotation.x = angle;
+        }
+        mount(roll);
+        wheels.push({ pivot, roll, front: axle > 0, index: wheels.length });
+      }
+    }
+    const shadow = buildTransportShadow(scene, id, vehicle.collider, surfaces);
+    if (model === ambulance) {
+      buildAmbulanceBody(scene, id, vehicle.color).parent = root;
+      return { vehicle, root, wheels, shadow };
+    }
+
+    const paint = material(`${id}-paint`, vehicle.color, 0.23);
     const fenderHeight = Math.min(wheelRadius * 2 + 0.025, belt - 0.12);
     shell('body', paint, [
       bevel(halfWidth * 0.89, halfDepth - 0.08, fenderHeight, bodyCorner),
@@ -245,37 +282,6 @@ export function buildVehicles(scene: Scene, vehicles: readonly Vehicle[], surfac
     box('plate', headlamp, [0, fenderHeight - 0.101, -halfDepth + 0.008], [0.28, 0.093, 0.016]);
     mount(root);
 
-    const wheels = [];
-    for (const axle of [-1, 1]) {
-      for (const side of [-1, 1]) {
-        const pivot = new TransformNode(`${id}-axle-${axle}-${side}`, scene);
-        pivot.parent = root;
-        pivot.position.set(side * track / 2, wheelRadius, axle * wheelbase / 2);
-        const roll = new TransformNode(`${pivot.name}-wheel`, scene);
-        roll.parent = pivot;
-
-        function disc(name: string, surface: StandardMaterial, radius: number, thickness: number, center = 0) {
-          const mesh = cylinder(name, surface, [side * center, 0, 0], radius, thickness);
-          mesh.rotation.z = Math.PI / 2;
-        }
-
-        disc('tire', rubber, wheelRadius * 0.96, wheelWidth);
-        disc('tread', rubber, wheelRadius, wheelWidth * 0.68);
-        disc('rim', alloy, wheelRadius * 0.68, 0.018, wheelWidth / 2);
-        disc('rim-inset', trim, wheelRadius * 0.54, 0.012, wheelWidth / 2 + 0.011);
-        disc('hub', alloy, wheelRadius * 0.205, 0.016, wheelWidth / 2 + 0.02);
-        for (let spoke = 0; spoke < 5; spoke++) {
-          const angle = spoke * Math.PI * 2 / 5;
-          const r = wheelRadius * 0.365;
-          const mesh = box('spoke', alloy, [side * (wheelWidth / 2 + 0.02), r * Math.cos(angle), r * Math.sin(angle)],
-            [0.017, wheelRadius * 0.49, wheelRadius * 0.084]);
-          mesh.rotation.x = angle;
-        }
-        mount(roll);
-        wheels.push({ pivot, roll, front: axle > 0, index: wheels.length });
-      }
-    }
-    const shadow = buildTransportShadow(scene, id, vehicle.collider, surfaces);
     return { vehicle, root, wheels, shadow };
   });
 

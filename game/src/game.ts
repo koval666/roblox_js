@@ -55,17 +55,9 @@ export function createWorld(location: 'street' | 'island' = 'street') {
   const houses = map.objects.filter(object => object.type === 'house');
   const doors = houses.map(createDoor);
   if (island) doors.push(...createPublicDoors(), createPlaneDoor(), ...createPrisonDoors());
-  const vehicles = createVehicles();
+  const vehicles = createVehicles(location);
   const helicopters = island ? createHelicopters() : [];
   walls.push(...helicopters.map(h => h.collider));
-  if (island) {
-    vehicles.forEach((car, i) => {
-      const parking = { x: 22.8, y: 0.01, z: 1 + i * 7, yaw: 0 };
-      Object.assign(car, parking);
-      Object.assign(car.collider, parking);
-      Object.assign(car.spawn, parking);
-    });
-  }
   const switches = houses.map(house => {
     const box = localBox(house);
     const z = -house.depth / 2 + house.wallThickness;

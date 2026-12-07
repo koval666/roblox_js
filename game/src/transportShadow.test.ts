@@ -26,10 +26,11 @@ function hit(mesh: AbstractMesh, x: number, y: number, z: number) {
   return new Ray(new Vector3(x, y + 0.4, z), Vector3.Down(), 0.8).intersectsMesh(mesh);
 }
 
-test('габариты и поворот всех трёх теней, проезд под мостом и по мосту', () => {
+test('габариты и поворот теней всех машин, проезд под мостом и по мосту', () => {
   const engine = new NullEngine();
   try {
     const world = createWorld('island');
+    for (const car of world.vehicles) car.yaw = 0;
     const { scene, sync } = createView(engine, world);
     for (const car of world.vehicles) {
       const shade = scene.getMeshByName(car.id + '-shade')!;

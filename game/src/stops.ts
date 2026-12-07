@@ -33,14 +33,15 @@ const atAmbulance = localBox(ambulancePad);
 const atPlaza = localBox(plazaParking);
 
 // Машина стоит у глухого участка фасада. Бокс напротив въездных ворот свободен.
-export const parkedAmbulance = { ...atAmbulance(-2.4, 0, 0.78, 2.14, 2.57, 4.78), y: 0.031 };
+const bay = atAmbulance(-2.4, 0, 0.78, 0, 0, 0);
+export const ambulanceSpawn = { x: bay.x, y: 0.031, z: bay.z, yaw: bay.yaw };
 
 function sign(post: WallBox, label: string, width: number, background: string) {
   const board = localBox(post)(0, 1.67, 0, width, 0.53, 0.11);
   return { post, label: { ...board, label, background, doubleSided: true } };
 }
 
-export const ambulanceSign = sign(atAmbulance(-4.23, 0, 2.65, 0.13, 1.76, 0.13),
+export const ambulanceSign = sign(atAmbulance(-4.78, 0, 2.65, 0.13, 1.76, 0.13),
   'Скорая помощь', 2.38, '#963F49');
 export const parkingSign = sign(atPlaza(-22.4, 0, -7.2, 0.13, 1.76, 0.13),
   'Парковка Haven Plaza', 3.2, '#355E89');
@@ -48,5 +49,5 @@ export const parkingSign = sign(atPlaza(-22.4, 0, -7.2, 0.13, 1.76, 0.13),
 export const stopSeats = busStops.map(({ bench }) => bench);
 export const stopWalls: WallBox[] = [
   ...busStops.flatMap(({ bench, screen, busPlate, stopMap }) => [bench.collider, screen, busPlate, stopMap]),
-  parkedAmbulance, ambulanceSign.post, ambulanceSign.label, parkingSign.post, parkingSign.label,
+  ambulanceSign.post, ambulanceSign.label, parkingSign.post, parkingSign.label,
 ];

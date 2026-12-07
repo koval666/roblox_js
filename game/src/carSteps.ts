@@ -1,7 +1,7 @@
 import { playerRadius } from './collision';
 import type { World } from './game';
 import type { WallBox } from './structures';
-import { vehiclePoint, type Vehicle } from './vehicles';
+import { ambulance, vehiclePoint, type Vehicle } from './vehicles';
 
 function carSteps(car: Vehicle) {
   const { width, depth, height, cabin } = car.model;
@@ -19,6 +19,13 @@ function carSteps(car: Vehicle) {
     };
   }
   const body = deck(beltHeight, 0, width, depth, beltHeight);
+  if (car.model === ambulance) {
+    // На скорой между капотом и высокой крышей есть отдельная ступень кабины.
+    const cab = deck(1.86, 1.45, 1.92, 1.06, 1.86 - beltHeight);
+    const box = deck(2.46, -0.71, 2.1, 3.26, 2.46 - beltHeight);
+    cab.glass = box.glass = { front: 0, rear: 0 };
+    return { decks: [body, cab, box], slopes: [] };
+  }
   const roof = deck(height, (frontRoof + rearRoof) / 2, width * cabin.roofWidth,
     frontRoof - rearRoof, height - beltHeight);
   // При спуске с крыши ноги остаются на стекле. Вверх по нему пройти
@@ -37,7 +44,7 @@ function carSteps(car: Vehicle) {
   const front = glass(frontBase, frontRoof);
   const rear = glass(rearBase, rearRoof);
   roof.glass = { front: front.depth, rear: rear.depth };
-  return { body, roof, front, rear };
+  return { decks: [body, roof], slopes: [front, rear] };
 }
 
 // Только пешком и только в пределах шага. У камеры и водителя остаётся
@@ -54,11 +61,10 @@ export function walkingObstacles(world: Pick<World, 'player' | 'vehicles' | 'wal
   const walls = world.walls.filter(wall => !nearby.some(car => car.collider === wall));
   const surfaces = [...world.surfaces];
   for (const car of nearby) {
-    const { body, roof, front, rear } = carSteps(car);
-    walls.push(body, roof);
-    surfaces.push(body, roof);
-    if (front.depth > 0) surfaces.push(front);
-    if (rear.depth > 0) surfaces.push(rear);
+    const { decks, slopes } = carSteps(car);
+    walls.push(...decks);
+    surfaces.push(...decks);
+    for (const slope of slopes) if (slope.depth > 0) surfaces.push(slope);
   }
   return { walls, surfaces };
 }

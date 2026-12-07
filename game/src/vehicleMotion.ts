@@ -1,6 +1,6 @@
 import { supportHeight } from './collision';
 import { localBox, rampHeight, type WallBox } from './structures';
-import { syncVehicle, type Vehicle } from './vehicles';
+import { ambulance, syncVehicle, type Vehicle } from './vehicles';
 
 const forwardLimit = 16;
 const reverseLimit = 6;
@@ -142,8 +142,9 @@ export function recoverVehicle(
 ): boolean {
   const { width, height, depth } = car.model;
   const box = localBox(car.spawn);
-  // Сначала ищем на том же ряду парковки, затем на соседних.
-  for (const row of [0, 1, -1, 2, -2]) {
+  // По обе стороны места скорой находятся въездные ворота и вход в больницу.
+  const rows = car.model === ambulance ? [0] : [0, 1, -1, 2, -2];
+  for (const row of rows) {
     for (const slot of [0, 1, -1, 2, -2]) {
       const spot = box(row * (width + 1.5), 0, slot * (depth + 0.5), width, height, depth);
       // При переносе на склон нет предыдущего шага, с которого можно было бы подняться.
