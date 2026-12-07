@@ -8,6 +8,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { GameMap, House, MapObject } from './map';
+import { garageParts, homePartitions } from './homes';
 import { houseCeiling, houseFloor, houseLevels, houseWalls, slopeRun, type WallBox } from './structures';
 
 type Road = Extract<MapObject, { type: 'road' }>;
@@ -176,6 +177,11 @@ function buildHouse(draw: StreetGeometry, house: House, sidewalks: Sidewalk[]) {
   const hip = house.roof === 'hip';
   const root = draw.node(id, house);
   const add = draw.detail(root);
+  for (const wall of [...homePartitions(house), ...garageParts(house)]) {
+    const color = wall.surface ? '#B3B7B5' : wall.height < 0.2 ? '#475868' : '#F5E2C9';
+    draw.detail()(color, wall.x, wall.y + wall.height / 2, wall.z,
+      wall.width, wall.height, wall.depth).rotation.y = wall.yaw;
+  }
   for (const [index, wall] of houseWalls(house).entries()) {
     const mesh = draw.solid(`${id}-wall-${index}`, wall, color, true);
     mesh.freezeWorldMatrix();
@@ -209,6 +215,7 @@ function buildHouse(draw: StreetGeometry, house: House, sidewalks: Sidewalk[]) {
       const frontX = side * (doorWidth / 2 + jambWidth / 2);
       const facade = draw.node('front-window', { x: frontX, y: windowY, z: front, yaw: 0 }, root);
       buildWindow(draw.detail(facade), frontWindow, windowHeight, hip);
+      if (side === 1 && house.layout === 'garage') continue;
       const lateral = draw.node('side-window', {
         x: side * width / 2, y: windowY, z: 0, yaw: -side * Math.PI / 2,
       }, root);
@@ -219,7 +226,11 @@ function buildHouse(draw: StreetGeometry, house: House, sidewalks: Sidewalk[]) {
   }
 
   const pathWidth = doorWidth + casing * 2;
-  const path = approachLength(house, pathWidth, sidewalks);
+  const path = house.layout ? 6.05 - depth / 2 : approachLength(house, pathWidth, sidewalks);
+  if (house.layout === 'garage') {
+    // Площадка перед открытым гаражом соединяется с подъездом по оси фасада.
+    add('#B3B7B5', 3.45, -0.017, -7.1, 10.5, 0.08, 4.2);
+  }
   add('#D4C8B4', 0, -0.012, front - path / 2, pathWidth, 0.08, path);
   add(hip ? '#448385' : '#A15C48', 0, 0.033, front - Math.min(0.4, path / 2),
     doorWidth * 0.84, 0.015, Math.min(0.52, path * 0.8));

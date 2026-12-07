@@ -1,4 +1,4 @@
-import { slopeRun, type WallBox } from './structures';
+import { rampHeight, slopeRun, type WallBox } from './structures';
 
 type Point = Pick<WallBox, 'x' | 'y' | 'z'>;
 
@@ -25,8 +25,12 @@ function firstHit(
       const feet = from.y - halfHeight - clearance;
       // Опору под ногами обрабатывает supportHeight. У края верхней площадки
       // сужаем зазор к ногам, чтобы можно было пройти последние ступени.
-      if (wall.y <= feet + epsilon || wall.y + wall.height <= feet + stepHeight + epsilon) continue;
-      padding = Math.min(radius, wall.y - feet);
+      if (wall.surface === 'ramp') {
+        if (rampHeight(from, wall) <= feet + stepHeight + epsilon) continue;
+      } else {
+        if (wall.y <= feet + epsilon || wall.y + wall.height <= feet + stepHeight + epsilon) continue;
+        padding = Math.min(radius, wall.y - feet);
+      }
     }
     const cos = Math.cos(wall.yaw);
     const sin = Math.sin(wall.yaw);
@@ -55,6 +59,13 @@ function firstHit(
         && plane(-start + inset - extent, -delta + taper * dy, -axisX, -axisZ);
     }
 
+    // У пандуса одна наклонная грань. Луч камеры касается её на той же
+    // высоте, на которой стоят ноги, в том числе после поворота пандуса.
+    if (wall.surface === 'ramp') {
+      const grade = wall.height / wall.depth;
+      const run = x * sin + z * cos + wall.depth / 2 + padding;
+      if (!plane(from.y - halfHeight - wall.y - grade * run, dy - grade * (dx * sin + dz * cos), -sin, -cos)) continue;
+    }
     if (!plane(wall.y - from.y - halfHeight, -dy, 0, 0)
       || !plane(from.y - wall.y - wall.height - halfHeight, dy, 0, 0)
       || !clip(x * cos - z * sin, dx * cos - dz * sin, wall.width / 2 + padding, cos, -sin)
@@ -107,7 +118,7 @@ export function supportHeight(point: Point, surfaces: readonly WallBox[]) {
     const edge = edgeDistance(point, surface);
     if (edge < -epsilon) continue;
     const ratio = surface.surface === 'slope' ? Math.min(1, edge / slopeRun(surface)) : 1;
-    const top = surface.y + surface.height * ratio;
+    const top = surface.surface === 'ramp' ? rampHeight(point, surface) : surface.y + surface.height * ratio;
     if (top <= point.y + stepHeight + epsilon) floor = Math.max(floor, top);
   }
   return floor;

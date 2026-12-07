@@ -16,6 +16,12 @@ import { buildCarry } from './carryView';
 import { buildVehicles } from './vehicleView';
 import { segmentFraction } from './collision';
 import { buildStreet } from './streetView';
+import { buildIsland } from './islandView';
+import { buildTerrain } from './terrainView';
+import { buildRoads } from './roadsView';
+import { buildJunctions } from './junctionsView';
+import { buildBlocks } from './blocksView';
+import { buildPark } from './parkView';
 import { buildDoors } from './doorView';
 import { currentTarget, type World } from './game';
 
@@ -41,8 +47,20 @@ export function createView(engine: AbstractEngine, world: World) {
     return material;
   }
 
-  const ground = CreateGround('ground', { width: groundSize, height: groundSize }, scene);
-  ground.material = matte('grass', '#83CC68');
+  if (world.location === 'island') {
+    buildIsland(scene);
+    buildTerrain(scene);
+    buildRoads(scene);
+    buildJunctions(scene);
+    buildBlocks(scene);
+    buildPark(scene);
+    scene.fogStart = 60;
+    scene.fogEnd = 185;
+  } else {
+    const ground = CreateGround('ground', { width: groundSize, height: groundSize }, scene);
+    ground.material = matte('grass', '#83CC68');
+    buildHills();
+  }
 
   buildStreet(scene, world.map);
   const syncDoors = buildDoors(scene, world.doors);
@@ -73,14 +91,15 @@ export function createView(engine: AbstractEngine, world: World) {
     };
   });
 
-  // Дальний план виден при любом повороте камеры.
-  const hill = CreateIcoSphere('hill', { subdivisions: 2 }, scene);
-  hill.material = matte('hills', '#49A881');
-  for (let i = 0; i < 14; i++) {
-    const angle = i * Math.PI / 7;
-    const mesh = i === 0 ? hill : hill.clone('hill');
-    mesh.position.set(35 * Math.cos(angle), -2, 35 * Math.sin(angle));
-    mesh.scaling.set(11, 6 + (i * 3) % 7, 11);
+  function buildHills() {
+    const hill = CreateIcoSphere('hill', { subdivisions: 2 }, scene);
+    hill.material = matte('hills', '#49A881');
+    for (let i = 0; i < 14; i++) {
+      const angle = i * Math.PI / 7;
+      const mesh = i === 0 ? hill : hill.clone('hill');
+      mesh.position.set(35 * Math.cos(angle), -2, 35 * Math.sin(angle));
+      mesh.scaling.set(11, 6 + (i * 3) % 7, 11);
+    }
   }
 
   const camera = new TargetCamera('camera', Vector3.Zero(), scene);

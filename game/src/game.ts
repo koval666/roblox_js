@@ -2,28 +2,49 @@ import { playerHeight, playerRadius, segmentFraction, supportHeight, walk } from
 import { createRestPlaces, startRest, endRest, type RestPlace } from './rest';
 import { createCarrySet, toggleCarry, type CarryItem } from './carry';
 import { createCabinets, toggleCabinet, updateCabinets } from './cabinets';
-import { loadMap } from './map';
+import { loadMap, type GameMap } from './map';
+import { islandSpawn, islandWalls } from './island';
+import { terrainSlopes, terrainWalls } from './terrain';
+import { garageParts, homePartitions, residentialHomes } from './homes';
+import { plots } from './roads';
+import { parkSeats, parkWalls } from './park';
+import { blockWalls } from './blocks';
+import { junctionWalls } from './junctions';
 import { findInteraction } from './interaction';
 import { createDoor, toggleDoor, updateDoor } from './doors';
 import { createVehicles, type Vehicle } from './vehicles';
 import { drive, enterCar, leaveCar } from './driving';
+import { walkAndSwim } from './swim';
 import { houseCeiling, houseFloor, houseLevels, houseWalls, localBox, type WallBox } from './structures';
 
 const initialPitch = 0.22;
 const jumpSpeed = 6.6;
 
-export function createWorld() {
-  const map = loadMap();
+export function createWorld(location: 'street' | 'island' = 'street') {
+  const island = location === 'island';
+  const map: GameMap = island
+    ? { spawn: { ...islandSpawn }, objects: [...terrainSlopes, ...residentialHomes(plots)] }
+    : loadMap();
   const walls = map.objects.flatMap((object): WallBox[] => {
     if (object.type !== 'house') {
       return [{ ...object, surface: object.type === 'slope' ? 'slope' : 'flat' }];
     }
     const { slabs, steps, rails } = houseLevels(object);
-    return [...houseWalls(object), houseFloor(object), houseCeiling(object), ...slabs, ...steps, ...rails];
+    return [...houseWalls(object), ...homePartitions(object), ...garageParts(object),
+      houseFloor(object), houseCeiling(object), ...slabs, ...steps, ...rails];
   });
+  if (island) walls.push(...islandWalls, ...terrainWalls, ...parkWalls, ...blockWalls, ...junctionWalls);
   const houses = map.objects.filter(object => object.type === 'house');
   const doors = houses.map(createDoor);
   const vehicles = createVehicles();
+  if (island) {
+    vehicles.forEach((car, i) => {
+      const parking = { x: 22.8, y: 0.01, z: 1 + i * 7, yaw: 0 };
+      Object.assign(car, parking);
+      Object.assign(car.collider, parking);
+      Object.assign(car.spawn, parking);
+    });
+  }
   const switches = houses.map(house => {
     const box = localBox(house);
     const z = -house.depth / 2 + house.wallThickness;
@@ -39,19 +60,21 @@ export function createWorld() {
   const cabinets = houses.filter(h => h.id === 'mint').flatMap(createCabinets);
   walls.push(...[...doors, ...places, ...cabinets, ...vehicles].map(item => item.collider), ...tables.map(set => set.table));
   return {
+    location,
     map,
     doors,
     switches,
     places, tables, cabinets, vehicles,
     driving: undefined as Vehicle | undefined,
     exitBlocked: false,
-    targets: [...doors, ...switches, ...places, ...vehicles, ...tables.flatMap(t => t.items), ...cabinets.flatMap(c => c.targets)],
+    targets: [...doors, ...switches, ...places, ...(island ? parkSeats : []), ...vehicles,
+      ...tables.flatMap(t => t.items), ...cabinets.flatMap(c => c.targets)],
     walls,
     surfaces: walls.filter(wall => wall.surface),
-    groundSize: 120,
+    groundSize: island ? 1000 : 120,
     resets: 0,
     player: {
-      ...map.spawn, walkDistance: 0, verticalSpeed: 0, grounded: true,
+      ...map.spawn, walkDistance: 0, verticalSpeed: 0, grounded: true, swimming: false,
       rest: undefined as RestPlace | undefined, held: undefined as CarryItem | undefined,
     },
     yaw: map.spawn.yaw,
@@ -84,7 +107,7 @@ export function resetPlayer(world: World) {
   world.driving = undefined;
   world.exitBlocked = false;
   Object.assign(world.player, safeSpawn(world), {
-    walkDistance: 0, verticalSpeed: 0, grounded: true, rest: undefined, held: undefined,
+    walkDistance: 0, verticalSpeed: 0, grounded: true, swimming: false, rest: undefined, held: undefined,
   });
   world.yaw = world.map.spawn.yaw;
   world.pitch = initialPitch;
@@ -99,7 +122,8 @@ export function currentTarget(world: World) {
   if (world.driving) return world.driving;
   if (world.player.rest) return world.player.rest;
   const target = findInteraction({ ...world.player, yaw: world.yaw }, world.targets, world.walls);
-  if (!world.player.grounded && (target?.kind === 'vehicle' || target?.kind === 'chair' || target?.kind === 'bed')) return;
+  if ((!world.player.grounded || world.player.swimming)
+    && (target?.kind === 'vehicle' || target?.kind === 'chair' || target?.kind === 'bed')) return;
   return target;
 }
 
@@ -138,7 +162,7 @@ export function step(world: World, actions: Actions, seconds: number) {
   if (outside(world)) return resetPlayer(world);
   const { player } = world;
   const previousCar = world.driving;
-  const canJump = player.grounded && !player.rest && !previousCar;
+  const canJump = player.grounded && !player.swimming && !player.rest && !previousCar;
   world.yaw += actions.look;
   for (let i = 0; i < actions.interactions; i++) {
     const target = currentTarget(world);
@@ -176,14 +200,15 @@ export function step(world: World, actions: Actions, seconds: number) {
   if (player.rest) return;
   const cos = Math.cos(world.yaw);
   const sin = Math.sin(world.yaw);
-  const distance = 4 * seconds;
-  const dx = distance * (actions.moveX * cos + actions.moveZ * sin);
-  const dz = distance * (actions.moveZ * cos - actions.moveX * sin);
+  const moveX = actions.moveX * cos + actions.moveZ * sin;
+  const moveZ = actions.moveZ * cos - actions.moveX * sin;
   if (actions.jump && canJump) {
     player.grounded = false;
     player.verticalSpeed = jumpSpeed;
   }
-  const next = walk(player, dx, dz, world.walls, world.surfaces, seconds);
+  const next = world.location === 'island'
+    ? walkAndSwim(player, moveX, moveZ, world.walls, world.surfaces, seconds)
+    : walk(player, 4 * seconds * moveX, 4 * seconds * moveZ, world.walls, world.surfaces, seconds);
   const { x, z } = next;
   const walked = Math.hypot(x - player.x, z - player.z);
   player.walkDistance = walked > 1e-6 ? player.walkDistance + walked : 0;

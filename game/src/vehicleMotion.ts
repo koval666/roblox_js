@@ -1,5 +1,5 @@
 import { supportHeight } from './collision';
-import { localBox, type WallBox } from './structures';
+import { localBox, rampHeight, type WallBox } from './structures';
 import { syncVehicle, type Vehicle } from './vehicles';
 
 const forwardLimit = 16;
@@ -36,6 +36,7 @@ function isFree(body: WallBox, own: WallBox, walls: readonly WallBox[], groundSi
     || 2 * Math.abs(body.z) + body.depth * cos + body.width * sin > groundSize) return false;
   for (const wall of walls) {
     if (wall === own || wall.surface === 'slope' || wall.y >= body.y + body.height) continue;
+    if (wall.surface === 'ramp' && rampHeight(body, wall) <= body.y + 0.2) continue;
     // Низкие бордюры и пол под машиной проезжаем, перекрытия над дорогой проверяем по высоте.
     if (wall.y + wall.height <= body.y + (wall.surface ? 0.2 : 0)) continue;
     if (!separated(body, wall) && !separated(wall, body)) return false;
@@ -46,6 +47,7 @@ function isFree(body: WallBox, own: WallBox, walls: readonly WallBox[], groundSi
 export function advanceVehicle(
   car: Vehicle, moveX: number, moveZ: number, seconds: number,
   walls: readonly WallBox[], surfaces: readonly WallBox[], groundSize: number,
+  canDrive?: (body: WallBox) => boolean,
 ): void {
   // На предельной скорости шаг короче 14 см, меньше ступени supportHeight даже на склоне 1:1.
   const count = Math.max(1, Math.ceil(seconds * 120));
@@ -65,7 +67,7 @@ export function advanceVehicle(
     next.yaw = car.yaw + turn;
     next.y = car.y;
     next.y = supportHeight(next, surfaces);
-    if (!isFree(next, car.collider, walls, groundSize)) {
+    if ((canDrive && !canDrive(next)) || !isFree(next, car.collider, walls, groundSize)) {
       car.speed = 0;
       break;
     }
@@ -80,6 +82,7 @@ export function advanceVehicle(
 
 export function recoverVehicle(
   car: Vehicle, walls: readonly WallBox[], surfaces: readonly WallBox[], groundSize: number,
+  canDrive?: (body: WallBox) => boolean,
 ): boolean {
   const { width, height, depth } = car.model;
   const box = localBox(car.spawn);
@@ -90,7 +93,7 @@ export function recoverVehicle(
       // При переносе на склон нет предыдущего шага, с которого можно было бы подняться.
       spot.y = supportHeight({ ...spot, y: Infinity }, surfaces);
       if (Math.abs(spot.y - car.spawn.y) > 0.2) continue;
-      if (!isFree(spot, car.collider, walls, groundSize)) continue;
+      if ((canDrive && !canDrive(spot)) || !isFree(spot, car.collider, walls, groundSize)) continue;
       const { x, y, z, yaw } = spot;
       Object.assign(car, { x, y, z, yaw, speed: 0, steering: 0, wheelAngle: 0 });
       syncVehicle(car);

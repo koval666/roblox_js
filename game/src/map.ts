@@ -18,6 +18,7 @@ interface MapBox extends Pose {
 
 export interface House extends MapBox {
   type: 'house';
+  layout?: 'single' | 'double' | 'garage';
   floors?: 1 | 2;
   roof?: 'gable' | 'hip';
   wallThickness: number;

@@ -5,7 +5,15 @@ export interface WallBox extends Pose {
   width: number;
   height: number;
   depth: number;
-  surface?: 'flat' | 'slope';
+  surface?: 'flat' | 'slope' | 'ramp';
+}
+
+// Пандус поднимается вдоль локальной +Z. Высокий торец стыкуется
+// с перекрытием или обратным скатом, за стыком высоту задаёт сосед.
+export function rampHeight(point: Pick<Pose, 'x' | 'z'>, ramp: WallBox) {
+  const along = (point.x - ramp.x) * Math.sin(ramp.yaw) + (point.z - ramp.z) * Math.cos(ramp.yaw);
+  const ratio = along / ramp.depth + 0.5;
+  return ramp.y + (ratio > 1 + 1e-7 ? 0 : Math.max(0, ratio)) * ramp.height;
 }
 
 // Расстояние от подножия до края плоской вершины с каждой стороны.

@@ -14,7 +14,7 @@ if (!Engine.isSupported()) {
   throw new Error('WebGL unavailable');
 }
 const engine = new Engine(canvas, true);
-const world = createWorld();
+const world = createWorld(new URLSearchParams(location.search).has('street') ? 'street' : 'island');
 performance.mark('models-start');
 const view = createView(engine, world);
 performance.mark('models-ready');
@@ -82,7 +82,7 @@ engine.runRenderLoop(() => {
   if (document.hidden || menu.open) return;
   const seconds = loop.frame(performance.now());
   const target = currentTarget(world);
-  const hideJump = !!(world.driving || world.player.rest);
+  const hideJump = !!(world.driving || world.player.rest || world.player.swimming);
   if (jump.hidden !== hideJump) jump.hidden = hideJump;
   view.sync(target, seconds);
   if (world.driving) {

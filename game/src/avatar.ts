@@ -85,15 +85,16 @@ export function buildAvatar(scene: Scene, matte: (name: string, color: string) =
   shade.material.alpha = 0.25;
 
   let jump = 0;
+  let stroke = 0;
   return (player: World['player'], visible = true, seconds?: number) => {
-    const { rest } = player;
+    const { rest, swimming } = player;
     const sitting = rest?.kind === 'chair';
     const lying = rest?.kind === 'bed';
     root.setEnabled(visible);
     root.position.set(player.x, player.y, player.z);
     root.rotation.y = seconds === undefined ? player.yaw : turnTowards(root.rotation.y, player.yaw, seconds);
-    shade.setEnabled(!rest && player.grounded);
-    const airborne = !rest && !player.grounded;
+    shade.setEnabled(!rest && player.grounded && !swimming);
+    const airborne = !rest && !player.grounded && !swimming;
     if (seconds === undefined) jump = airborne ? 1 : 0;
     else jump = Math.max(0, Math.min(1, jump + (airborne ? 1 : -1) * seconds * 10));
     backpack.setEnabled(!lying);
@@ -102,6 +103,18 @@ export function buildAvatar(scene: Scene, matte: (name: string, color: string) =
     body.rotation.x = lying ? -Math.PI / 2 : 0;
     left.knee.rotation.x = right.knee.rotation.x = sitting ? Math.PI / 2 : 0.9 * jump;
     left.leg.position.y = right.leg.position.y = sitting ? 0.87 : 0.75;
+    stroke = swimming ? (stroke + (seconds ?? 0) * (player.walkDistance ? 8 : 4)) % (2 * Math.PI) : 0;
+    if (swimming) {
+      const paddle = Math.sin(stroke);
+      body.position.set(0, -0.96 + 0.045 * Math.cos(stroke * 2), 0);
+      body.rotation.x = 0.65;
+      left.leg.rotation.x = 0.24 * paddle;
+      right.leg.rotation.x = -0.24 * paddle;
+      left.knee.rotation.x = right.knee.rotation.x = 0.35;
+      left.arm.rotation.x = -0.6 - 0.65 * paddle;
+      right.arm.rotation.x = player.held ? -body.rotation.x - Math.PI / 2 - 0.36 : -0.6 + 0.65 * paddle;
+      return;
+    }
     if (sitting) {
       body.position.set(0, rest.surfaceHeight - 0.72, 0.1);
       left.leg.rotation.x = right.leg.rotation.x = -Math.PI / 2;
