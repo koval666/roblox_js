@@ -9,7 +9,7 @@ function setup() {
   function surface() {
     const pointers = new Set<number>();
     return Object.assign(new EventTarget(), {
-      clientWidth: 400,
+      clientWidth: 400, clientHeight: 800,
       getBoundingClientRect: () => ({ left: 10, top: 100, width: 100 }),
       style: { setProperty: vi.fn(), removeProperty: vi.fn() },
       setPointerCapture: (id: number) => pointers.add(id),
@@ -33,19 +33,37 @@ function touch(target: EventTarget, type: string, pointerId: number, clientX = 0
   target.dispatchEvent(Object.assign(new Event(type), { pointerId, clientX, clientY, pointerType: 'touch', button: 0 }));
 }
 
+test.each([
+  [390, 844, 'touch', 1.25], [844, 390, 'touch', 1.25],
+  [768, 1024, 'touch', 1], [1024, 768, 'touch', 1], [390, 844, 'mouse', 1],
+] as const)('обзор на экране %i × %i, %s', (width, height, pointerType, gain) => {
+  const { canvas, input } = setup();
+  Object.assign(canvas, { clientWidth: width, clientHeight: height });
+  for (const driving of [false, true]) {
+    for (const [type, delta] of [['pointerdown', 0], ['pointermove', 80], ['pointerup', 80]] as const) {
+      canvas.dispatchEvent(Object.assign(new Event(type), {
+        pointerId: 1, pointerType, button: 0, clientX: width / 2 + delta, clientY: 100 + delta,
+      }));
+    }
+    const { look, tilt } = input.consume(driving);
+    expect(look).toBeCloseTo(80 * Math.PI * gain / width);
+    expect(tilt).toBeCloseTo(80 * Math.PI / width);
+  }
+});
+
 test.each(['pointerup', 'pointercancel', 'lostpointercapture'])('%s завершает бег независимо от стика и обзора', end => {
   const { input, stick, run, canvas } = setup();
   touch(stick, 'pointerdown', 1, 60, 120);
   touch(run, 'pointerdown', 2, 300, 100);
   touch(run, 'pointermove', 2, 200, 100);
   input.jump();
-  expect(input.consume()).toMatchObject({ moveZ: 1, run: true, look: expect.closeTo(-Math.PI / 4), jump: true });
+  expect(input.consume()).toMatchObject({ moveZ: 1, run: true, look: expect.closeTo(-1.25 * Math.PI / 4), jump: true });
   touch(canvas, 'pointerdown', 3, 300, 100);
   touch(canvas, 'pointermove', 3, 400, 100);
-  expect(input.consume()).toMatchObject({ moveZ: 1, run: true, look: expect.closeTo(Math.PI / 4), jump: false });
+  expect(input.consume()).toMatchObject({ moveZ: 1, run: true, look: expect.closeTo(1.25 * Math.PI / 4), jump: false });
   touch(run, end, 2);
   touch(canvas, 'pointermove', 3, 300, 100);
-  expect(input.consume()).toMatchObject({ moveZ: 1, run: false, look: expect.closeTo(-Math.PI / 4) });
+  expect(input.consume()).toMatchObject({ moveZ: 1, run: false, look: expect.closeTo(-1.25 * Math.PI / 4) });
 });
 
 test('обе клавиши Shift и кнопка независимы, посадка, меню и потеря фокуса сбрасывают бег', () => {
@@ -170,7 +188,7 @@ test.each(['pointerup', 'pointercancel', 'lostpointercapture'])('%s заверш
   touch(canvas, 'pointermove', 2, 100, 200);
   const moving = input.consume();
   expect(moving.moveZ).toBe(1);
-  expect(moving.look).toBeCloseTo(-Math.PI / 2);
+  expect(moving.look).toBeCloseTo(-1.25 * Math.PI / 2);
   expect(moving.tilt).toBeCloseTo(Math.PI / 4);
   touch(canvas, end, 2);
   touch(canvas, 'pointermove', 2, 200, 100);
@@ -180,7 +198,7 @@ test.each(['pointerup', 'pointercancel', 'lostpointercapture'])('%s заверш
   touch(canvas, 'pointermove', 3, 200, 100);
   const stationary = input.consume();
   expect(stationary.moveZ).toBe(0);
-  expect(stationary.look).toBeCloseTo(-Math.PI / 4);
+  expect(stationary.look).toBeCloseTo(-1.25 * Math.PI / 4);
 });
 
 test('лишние касания игнорируются, поворот сбрасывает жесты, потеря фокуса сбрасывает весь ввод', () => {

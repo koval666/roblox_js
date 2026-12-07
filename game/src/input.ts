@@ -131,9 +131,11 @@ export function bindInput(canvas: HTMLCanvasElement, input: ReturnType<typeof cr
   stick.addEventListener('pointercancel', endStick);
   stick.addEventListener('lostpointercapture', endStick);
 
-  function rotate(dx: number, dy: number) {
+  function rotate(dx: number, dy: number, touch = false) {
     const scale = Math.PI / Math.max(1, canvas.clientWidth);
-    input.orbit(dx * scale, dy * scale);
+    // Короткая сторона игрового поля не меняется при повороте телефона.
+    const phone = touch && Math.min(canvas.clientWidth, canvas.clientHeight) < 600;
+    input.orbit(dx * scale * (phone ? 1.25 : 1), dy * scale);
   }
 
   canvas.addEventListener('pointerdown', async (event) => {
@@ -152,7 +154,7 @@ export function bindInput(canvas: HTMLCanvasElement, input: ReturnType<typeof cr
   });
   function moveDrag(event: PointerEvent) {
     if (event.pointerId !== drag?.pointerId || document.pointerLockElement === canvas) return;
-    rotate(event.clientX - drag.clientX, event.clientY - drag.clientY);
+    rotate(event.clientX - drag.clientX, event.clientY - drag.clientY, event.pointerType === 'touch');
     drag = event;
   }
   canvas.addEventListener('pointermove', moveDrag);
