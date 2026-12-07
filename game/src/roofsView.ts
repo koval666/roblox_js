@@ -2,7 +2,8 @@ import type { Scene } from '@babylonjs/core/scene';
 import { pilotOffset, type Helicopter } from './helicopters';
 import { geometry } from './parkView';
 import { roofAccess } from './roofs';
-import { localBox } from './structures';
+import { localBox, type WallBox } from './structures';
+import { buildTransportShadow } from './transportShadow';
 
 const steel = '#364350';
 
@@ -24,7 +25,7 @@ export function buildRoofs(scene: Scene) {
   mesh.finish(scene, 'rooftops');
 }
 
-export function buildHelicopters(scene: Scene, helicopters: readonly Helicopter[]) {
+export function buildHelicopters(scene: Scene, helicopters: readonly Helicopter[], walls: readonly WallBox[] = []) {
   const models = helicopters.map(h => {
     const body = geometry();
     const paint = h.color;
@@ -52,7 +53,9 @@ export function buildHelicopters(scene: Scene, helicopters: readonly Helicopter[
     const rotor = blades.finish(scene, h.id + '-rotor');
     rotor.unfreezeWorldMatrix();
     rotor.parent = root;
+    const shadow = buildTransportShadow(scene, h.id, h.collider, walls.filter(wall => wall !== h.collider));
     return () => {
+      shadow(h);
       root.position.set(h.x, h.y, h.z);
       root.rotation.y = h.yaw;
       rotor.rotation.y = h.rotorAngle + 0.32;

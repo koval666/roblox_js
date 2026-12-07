@@ -107,11 +107,19 @@ function drawStation(draw: Geometry, light: Geometry, platform: Platform, labels
       light.box(at(x, 4.21, z, 2.48, 0.024, 0.23), glowWhite);
     }
   }
+  // В пути меняется станция за закрытыми дверями, вагон относительно
+  // рельсов неподвижен. Затемняем полотно, шпалы и рельсы в той же модели.
+  const car = platform.car.floor;
+  const span = car.width + 0.3;
+  draw.box({ ...car, y: room.floor.y + room.floor.height, width: span, depth: car.depth + 0.3,
+    height: 0.004 }, '#272F39');
+  const end = (room.floor.width - 0.4 - span) / 2;
   for (const z of [1.23, 3.17]) {
-    draw.box(at(0, -0.61, z, room.floor.width - 0.4, 0.13, 0.16), grey);
+    draw.box(at(0, -0.61, z, span, 0.13, 0.16), '#40505D');
+    for (const side of [-1, 1]) draw.box(at(side * (span + end) / 2, -0.61, z, end, 0.13, 0.16), grey);
   }
   for (let x = -10; x <= 10; x += 0.74) {
-    draw.box(at(x, -0.71, 2.20, 0.17, 0.10, 2.50), '#344348');
+    draw.box(at(x, -0.71, 2.20, 0.17, 0.10, 2.50), Math.abs(x) < span / 2 ? '#243039' : '#344348');
   }
 }
 

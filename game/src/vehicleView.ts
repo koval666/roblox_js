@@ -6,6 +6,8 @@ import { CreatePolyhedron } from '@babylonjs/core/Meshes/Builders/polyhedronBuil
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
+import type { WallBox } from './structures';
+import { buildTransportShadow } from './transportShadow';
 import type { Vehicle } from './vehicles';
 
 type Point = [x: number, y: number, z: number];
@@ -19,7 +21,7 @@ function bevel(halfWidth: number, halfDepth: number, y: number, corner: number):
   ];
 }
 
-export function buildVehicles(scene: Scene, vehicles: readonly Vehicle[]): () => void {
+export function buildVehicles(scene: Scene, vehicles: readonly Vehicle[], surfaces: readonly WallBox[] = []) {
   function material(name: string, color: string, shine = 0, glow = 0) {
     const result = new StandardMaterial(`vehicle-${name}`, scene);
     result.diffuseColor = Color3.FromHexString(color);
@@ -208,9 +210,10 @@ export function buildVehicles(scene: Scene, vehicles: readonly Vehicle[]): () =>
     }
 
     for (const end of [-1, 1]) {
-      const bumper = end * (halfDepth - 0.096);
+      // Накладка выступает на 12 мм над краской, номер ещё на 5 мм над накладкой.
+      const bumper = end * (halfDepth - 0.112);
       box('bumper', paint, [0, fenderHeight - 0.10, bumper], [width * 0.84, 0.23, 0.19]);
-      box('bumper-insert', trim, [0, fenderHeight - 0.145, end * (halfDepth - 0.017)], [width * 0.75, 0.11, 0.032]);
+      box('bumper-insert', trim, [0, fenderHeight - 0.145, end * (halfDepth - 0.021)], [width * 0.75, 0.11, 0.032]);
       for (const side of [-1, 1]) {
         if (lamps === 'round') {
           const x = side * halfWidth * 0.64;
@@ -272,11 +275,13 @@ export function buildVehicles(scene: Scene, vehicles: readonly Vehicle[]): () =>
         wheels.push({ pivot, roll, front: axle > 0, index: wheels.length });
       }
     }
-    return { vehicle, root, wheels };
+    const shadow = buildTransportShadow(scene, id, vehicle.collider, surfaces);
+    return { vehicle, root, wheels, shadow };
   });
 
   function sync() {
-    for (const { vehicle, root, wheels } of cars) {
+    for (const { vehicle, root, wheels, shadow } of cars) {
+      shadow(vehicle);
       root.position.set(vehicle.x, vehicle.y + vehicle.lift, vehicle.z);
       root.rotation.set(-vehicle.pitch, vehicle.yaw, vehicle.roll);
       for (const { pivot, roll, front, index } of wheels) {

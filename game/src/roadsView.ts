@@ -30,7 +30,6 @@ export function buildRoads(scene: Scene) {
 
   const material = new StandardMaterial('roads', scene);
   material.specularColor = Color3.Black();
-  material.zOffset = -1;
   const mesh = new Mesh('roads', scene);
   mesh.isPickable = false;
   mesh.material = material;

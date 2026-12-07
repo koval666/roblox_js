@@ -45,7 +45,8 @@ function prism(draw: Draw, top: Point[], bottom: Point[], color: string, undersi
 }
 
 function fuselage(draw: Draw) {
-  const side = cabinSides.x;
+  // Обшивка проходит снаружи стен салона и поперечных перегородок.
+  const side = cabinSides.x + 0.02;
   const front = boardingDoor.z - boardingDoor.width / 2;
   const back = boardingDoor.z + boardingDoor.width / 2;
   const profile = [
@@ -133,7 +134,10 @@ function undercarriage(draw: Draw) {
 }
 
 function stairs(draw: Draw) {
-  const parts = [...planeSteps, planeLanding];
+  // Коллайдер трапа заходит в салон, настил заканчивается у кромки пола.
+  const overlap = planeLanding.width / 2 - (Math.abs(planeLanding.x - blockPlane.x) - cabinSides.x);
+  const landing = localBox(planeLanding)(-overlap / 2, 0, 0, planeLanding.width - overlap, planeLanding.height, planeLanding.depth);
+  const parts = [...planeSteps, landing];
   for (const part of parts) {
     const box = localBox(part);
     draw.box(part, silver);
@@ -144,14 +148,14 @@ function stairs(draw: Draw) {
     const z = planeLanding.z + side * (planeLanding.depth / 2 - 0.055);
     const rail = ({ x, y, height }: typeof planeLanding, offset = 0) => new Vector3(x + offset, y + height + 0.9, z);
     for (const [i, part] of parts.entries()) {
-      if (i % 2 !== 0 && part !== planeLanding) continue;
+      if (i % 2 !== 0 && part !== landing) continue;
       const from = new Vector3(part.x, part.y + part.height, z);
       draw.beam(from, rail(part), 0.068, 0.068, silver);
       if (i === 0) continue;
       draw.beam(rail(parts[i - 2]), rail(part), 0.078, 0.078, pearl);
     }
-    draw.beam(rail(planeLanding), rail(planeLanding, -planeLanding.width / 2), 0.078, 0.078, pearl);
-    draw.beam(new Vector3(planeLanding.x, 0.04, z), new Vector3(planeLanding.x, cabinFloor, z), 0.12, 0.12, slate);
+    draw.beam(rail(landing), rail(landing, -landing.width / 2), 0.078, 0.078, pearl);
+    draw.beam(new Vector3(landing.x, 0.04, z), new Vector3(landing.x, landing.y, z), 0.12, 0.12, slate);
   }
 }
 

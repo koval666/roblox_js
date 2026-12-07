@@ -1,9 +1,9 @@
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
-import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { World } from './game';
+import { buildContactShadow } from './contactShadow';
 
 type Triple = [number, number, number];
 
@@ -76,24 +76,20 @@ export function buildAvatar(scene: Scene, matte: (name: string, color: string) =
   }
   const left = side(-1, 'left');
   const right = side(1, 'right');
-  const shade = CreateDisc('shade', { radius: 0.62, tessellation: 20 }, scene);
-  shade.parent = root;
-  shade.rotation.x = Math.PI / 2;
-  shade.scaling.y = 0.65;
-  shade.position.y = 0.005;
-  shade.material = matte('shadow', '#202137');
-  shade.material.alpha = 0.25;
+  const shade = buildContactShadow(scene, 'shade', matte('shadow', '#202137'), true);
 
   let jump = 0;
   let stroke = 0;
-  return (player: World['player'], visible = true, seconds?: number) => {
+  return (player: World['player'], visible = true, seconds?: number, onFoot = visible) => {
     const { rest, swimming } = player;
     const sitting = rest?.kind === 'chair';
     const lying = rest?.kind === 'bed';
     root.setEnabled(visible);
     root.position.set(player.x, player.y, player.z);
     root.rotation.y = seconds === undefined ? player.yaw : turnTowards(root.rotation.y, player.yaw, seconds);
-    shade.setEnabled(!rest && player.grounded && !swimming);
+    if (onFoot && !rest && player.grounded && !swimming) {
+      shade.project(player, root.rotation.y, 0.59, 0.43, 0.6);
+    } else shade.hide();
     const airborne = !rest && !player.grounded && !swimming;
     if (seconds === undefined) jump = airborne ? 1 : 0;
     else jump = Math.max(0, Math.min(1, jump + (airborne ? 1 : -1) * seconds * 10));

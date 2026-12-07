@@ -82,8 +82,8 @@ export function createView(engine: AbstractEngine, world: World) {
 
   buildStreet(scene, world.map);
   const syncDoors = buildDoors(scene, world.doors);
-  const syncVehicles = buildVehicles(scene, world.vehicles);
-  const syncHelicopters = buildHelicopters(scene, world.helicopters);
+  const syncVehicles = buildVehicles(scene, world.vehicles, world.surfaces);
+  const syncHelicopters = buildHelicopters(scene, world.helicopters, world.walls);
   const syncAvatar = buildAvatar(scene, matte);
   const syncHomes = buildFurnishings(scene, world.furnished);
   const syncPublic = buildPublicFurniture(scene, world.publicFurnished);
@@ -130,7 +130,8 @@ export function createView(engine: AbstractEngine, world: World) {
 
   const camera = new TargetCamera('camera', Vector3.Zero(), scene);
   camera.fov = 0.85;
-  camera.minZ = 0.05;
+  // Повышаем точность глубины вдали, сохраняя ближнюю плоскость внутри зазора камеры (0,2 м).
+  camera.minZ = 0.15;
   const target = Vector3.Zero();
   let previousResets = world.resets;
   let wasOnFoot = false;
@@ -182,7 +183,7 @@ export function createView(engine: AbstractEngine, world: World) {
     const animate = onFoot && wasOnFoot && previousResets === world.resets;
     // У стены рюкзак закрывает обзор. При взгляде сверху герой занимает меньше места.
     const hideDistance = 0.8 + 1.8 * Math.cos(world.pitch) ** 2;
-    syncAvatar(player, !world.driving && !world.piloting && radius * fraction > hideDistance, animate ? seconds : undefined);
+    syncAvatar(player, !world.driving && !world.piloting && radius * fraction > hideDistance, animate ? seconds : undefined, onFoot);
     previousResets = world.resets;
     wasOnFoot = onFoot;
     if (shoulder) {

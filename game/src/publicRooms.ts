@@ -27,7 +27,7 @@ export type PublicRoom = {
 };
 
 type InteriorPart = {
-  kind: 'floor' | 'wall' | 'trim' | 'step' | 'guard' | 'finish';
+  kind: 'floor' | 'wall' | 'trim' | 'step' | 'guard' | 'finish' | 'stairStop';
   bounds: WallBox;
 };
 
@@ -275,7 +275,7 @@ function createInterior(building: BlockBuilding): PublicInterior {
     segment('wall', start + jamb / 2, y, jamb, ceiling - y);
     segment('wall', end - jamb / 2, y, jamb, ceiling - y);
     segment('wall', middle, lintel, width, ceiling - lintel);
-    segment('trim', middle, lintel, width + 0.1, 0.24, partition + 0.035);
+    segment('trim', middle, lintel - 0.015, width + 0.1, 0.255, partition + 0.035);
     const doorway = box(crosswise ? middle : along, lintel + 0.026, crosswise ? along : middle,
       width, 0.19, partition + 0.035);
     doorway.yaw += turn;
@@ -354,10 +354,12 @@ function createInterior(building: BlockBuilding): PublicInterior {
     cover('floor', wings, elevation, slab);
     cover('floor', { ...area, left: edge, back: start }, elevation, slab);
     cover('floor', { ...area, left: edge, front: end }, elevation, slab);
-    stairs(edge, right, start, end, ground, elevation);
+    const inner = edge + 0.06;
+    stairs(inner, right, start, end, ground, elevation);
     add('wall', edge, ground, (start + end) / 2, 0.12, elevation + 0.9 - ground, end - start);
-    add('guard', (edge + right) / 2, elevation, start, right - edge, 0.9, 0.1);
-    add('wall', (edge + right) / 2, ground, end - 0.06, right - edge, elevation - ground - 1, 0.12);
+    add('guard', (inner + right) / 2, elevation, start, right - inner, 0.9, 0.1);
+    // Снизу игрок упирается в торец марша. Его поверхность уже есть у последней ступени.
+    add('stairStop', (inner + right) / 2, ground, end - 0.06, right - inner, elevation - ground - 1, 0.12);
 
     floor(plan.ground, wings, ground, elevation - slab, 1.85);
     floor(plan.upper, wings, elevation, building.height, 1.85);
@@ -374,12 +376,12 @@ function createInterior(building: BlockBuilding): PublicInterior {
       const middle = (lower + upper) / 2;
       cover('floor', { ...area, front: end }, middle, slab);
       cover('floor', { ...area, back: start }, upper, slab);
-      stairs(left, 0, start, end, lower, middle, true);
-      stairs(0, right, end, start, middle, upper, true);
+      stairs(left, -0.05, start, end, lower, middle, true);
+      stairs(0.05, right, end, start, middle, upper, true);
     }
     const top = levels[levels.length - 1];
     // Верхнее помещение занимает левую сторону шахты над последним маршем.
-    cover('floor', { ...area, right: 0, front: start }, top, slab);
+    cover('floor', { ...area, right: -0.05, front: start }, top, slab);
     add('wall', 0, ground, (start + end) / 2, 0.1, top + 0.95 - ground, end - start);
     add('guard', 0, top, (end + back) / 2, 0.1, 0.95, back - end);
     room(['lobby', 'Холл вышки'], { ...area, back: start }, ground, levels[1] - slab);

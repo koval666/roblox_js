@@ -47,6 +47,7 @@ export function buildPublicRooms(scene: Scene) {
     }
 
     for (const { kind, bounds } of parts) {
+      if (kind === 'stairStop') continue;
       solid(bounds, colors[kind]);
       if ((hospital || school) && kind === 'wall' && bounds.height > 2.4) {
         solid({
@@ -95,12 +96,13 @@ export function buildPublicRooms(scene: Scene) {
       const { doorway, bounds } = security;
       const frame = localBox({ ...doorway, y: bounds.y });
       const height = doorway.y - bounds.y;
+      const opening = doorway.width - 0.04;
       for (const side of [-1, 1]) {
-        const x = side * (doorway.width / 2 + 0.09);
+        const x = side * (opening / 2 + 0.09);
         solid(frame(x, 0, 0, 0.18, height, 0.52), '#3F5265');
         solid(frame(x, height - 0.34, -0.27, 0.12, 0.26, 0.03), '#70D7BD');
       }
-      solid(frame(0, height - 0.12, 0, doorway.width, 0.1, 0.52), '#3F5265');
+      solid(frame(0, height - 0.12, 0, opening, 0.1, 0.52), '#3F5265');
     }
 
     const gym = rooms.find(room => room.id === 'town-school-gym');

@@ -34,7 +34,10 @@ export function buildJunctions(scene: Scene) {
     pieces.push(part.transform(transform));
   }
 
-  for (const part of junctionWalls) draw(part, part.color);
+  for (const part of junctionWalls) {
+    const sign = signs.find(sign => sign.x === part.x && sign.z === part.z);
+    draw(sign ? { ...part, height: sign.y - part.y } : part, part.color);
+  }
   for (const ramp of rises) {
     const box = localBox(ramp);
     const grade = ramp.height / ramp.depth;

@@ -61,8 +61,8 @@ export function publicFacade(building: BlockBuilding) {
   }
 
   function sign(x: number, y: number, wide: number, tall: number, background: string,
-    label = building.label, projection = 0.12) {
-    panel(x, y, wide + 0.18, tall + 0.11, background, projection);
+    label = building.label, projection = 0.12, support = 0) {
+    panel(x, y, wide + 0.18, tall + 0.11, background, projection - support, support);
     signs.push({ ...box(x, y + 0.055, front - projection - 0.01, wide, tall, 0), label, background });
   }
 
@@ -151,13 +151,13 @@ export function publicFacade(building: BlockBuilding) {
     case 'town-daycare':
       wallColor = snow;
       border(3.26, 0.24, brass, 0.66);
-      border(height - 0.12, 0.3, leaf, 0.23);
+      border(height - 0.12, 0.34, leaf, 0.23);
       for (const [index, color] of [leaf, coral, blue, brass, aqua].entries()) {
         panel((index - 2) * 1.45, 3.5, 1.36, 0.66, color, 0.15);
       }
       shopfront(0.84, 1.96, 2.9, snow);
       sideWindows(1, 0.84, 1.96, 3.6, snow);
-      sign(0, 2.87, 5.2, 0.52, leaf);
+      sign(0, 2.84, 5.2, 0.52, leaf, building.label, 0.7);
       break;
     case 'town-hospital': // D2–D3: крупный светлый корпус и отдельный въезд скорой.
       wallColor = snow;
@@ -255,7 +255,7 @@ export function publicFacade(building: BlockBuilding) {
         panel(x, 0.03, 0.38, Math.abs(x) < 5 ? height + 0.37 : height - 1.7, stone, 0.32);
       }
       panel(0, height - 1.15, 8.15, 1.74, stone, 0.32);
-      sign(0, height - 0.76, 6.25, 0.93, ink, building.label, 0.35);
+      sign(0, height - 0.76, 6.25, 0.93, ink, building.label, 0.35, 0.32);
       for (const side of [-1, 1]) {
         sideWindows(side, 0.51, 2.48, 4.65, ink, glass, 0.6, depth - 5.35);
         sideWindows(side, 3.67, 2.59, 4.65, ink, glass, 0.6, depth - 5.35);
@@ -268,11 +268,11 @@ export function publicFacade(building: BlockBuilding) {
       roofColor = leaf;
       border(3.03, 0.23, leaf, 0.46);
       shopfront(0.51, 2.36, 3.0, snow, shade);
-      for (const side of [-1, 1]) panel(side * 2.56, 0, 0.42, height + 1.04, leaf, 0.42);
-      panel(0, 3.25, 4.74, height - 2.23, snow, 0.23);
+      for (const side of [-1, 1]) panel(side * 2.56, 0, 0.42, height + 0.59, leaf, 0.42);
+      panel(0, 3.26, 4.7, height - 2.67, snow, 0.23);
       panel(0, height + 0.72, 5.76, 0.36, leaf, 0.76);
-      panel(0, height + 0.59, 5.76, 0.14, brass, 0.58);
-      sign(0, 4.5, 4.52, 0.97, leaf, building.label, 0.26);
+      panel(0, height + 0.59, 5.76, 0.13, brass, 0.58);
+      sign(0, 4.5, 4.52, 0.97, leaf, building.label, 0.26, 0.23);
       for (const side of [-1, 1]) {
         sideWindows(side, 0.53, 2.57, 3.24, snow, shade, 0.59, depth - 3.2);
         sidePanel(side)(-1.3, 3.23, depth - 3.47, 0.24, leaf, 0.42);
@@ -331,7 +331,7 @@ export function publicFacade(building: BlockBuilding) {
       }
       windows(-width / 2 - 0.18, width / 2 + 0.18, height - 2.48, 2.1, 3.4, 0.04, slate);
       border(height - 0.38, 0.47, ink, 0.42);
-      sign(0, 3.22, 4.95, 0.61, slate);
+      sign(0, 3.22, 4.95, 0.61, slate, building.label, 0.16);
       break;
     case 'airport-hangar':
       wallColor = shade;
