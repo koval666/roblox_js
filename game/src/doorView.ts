@@ -99,14 +99,19 @@ function buildPublicLeaf(scene: Scene, leaf: TransformNode, door: Door, material
     parts.push(data);
   }
 
-  box(panel, 0, height / 2, 0, width, height, depth * 0.65);
+  // Вставки занимают только просветы рамы. На внешних торцах видна одна грань.
+  const innerWidth = width - 2 * rail;
+  const dividerY = height * 0.23;
+  for (const [bottom, top] of [[rail, dividerY - rail / 2], [dividerY + rail / 2, height - rail]]) {
+    box(panel, 0, (bottom + top) / 2, 0, innerWidth, top - bottom, depth * 0.65);
+  }
   const latchX = (width / 2 - 0.21) * (door.hingeSide === 'left' ? 1 : -1);
   for (const side of [-1, 1]) {
     box(frame, side * (width - rail) / 2, height / 2, 0, rail, height, depth);
-    box(frame, 0, (height + side * (height - rail)) / 2, 0, width - 2 * rail, rail, depth);
+    box(frame, 0, (height + side * (height - rail)) / 2, 0, innerWidth, rail, depth);
     box(metal, latchX, height * 0.5, side * depth / 2, 0.045, 0.31, 0.065);
   }
-  box(frame, 0, height * 0.23, 0, width - 2 * rail, rail, depth);
+  box(frame, 0, dividerY, 0, innerWidth, rail, depth);
 
   const mesh = new Mesh(`${leaf.name}-panel`, scene);
   parts[0].merge(parts.slice(1)).applyToMesh(mesh);

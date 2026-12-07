@@ -5,9 +5,13 @@ import { Scene } from '@babylonjs/core/scene';
 import { expect, test } from 'vitest';
 import { blockBuildings } from './blocks';
 import { buildBlocks } from './blocksView';
+import { createDoor, updateDoor } from './doors';
+import { buildDoors } from './doorView';
 import { signs } from './junctions';
 import { buildJunctions } from './junctionsView';
+import { loadMap } from './map';
 import { cabinSides, planeBox } from './plane';
+import { createPublicDoors } from './publicDoors';
 import { publicInteriors } from './publicRooms';
 import { buildPublicRooms } from './publicRoomsView';
 import { localBox, type WallBox } from './structures';
@@ -30,7 +34,44 @@ function checkFace(scene: Scene, from: WallBox, direction: Vector3) {
   }
   const nearest = Math.min(...distances);
   expect(distances.filter(d => d - nearest < 0.001), JSON.stringify(ray.origin)).toHaveLength(1);
+  return nearest;
 }
+
+const publicDoors = createPublicDoors();
+test.each([
+  createDoor(loadMap().objects.find(object => object.type === 'house')!),
+  publicDoors.find(door => door.finish === 'storefront')!,
+  publicDoors.find(door => door.hingeSide === 'right')!,
+])('$id — на торцах, обрамлении и ручках одна видимая поверхность при повороте', door => {
+  const engine = new NullEngine();
+  try {
+    const scene = new Scene(engine);
+    const sync = buildDoors(scene, [door]);
+    door.isOpen = true;
+    for (const seconds of [0, 0.21, 0.21]) {
+      updateDoor(door, { ...door.hinge, y: door.hinge.y + 5 }, seconds);
+      sync();
+      for (const mesh of scene.meshes) mesh.computeWorldMatrix(true);
+      const { width, height, depth, yaw } = door.collider;
+      const at = localBox(door.collider);
+      for (const side of [-1, 1]) {
+        const lateral = new Vector3(-side * Math.cos(yaw), 0, side * Math.sin(yaw));
+        const fromSide = at(side * (width / 2 + 0.5), height * 0.38, 0.007, 0, 0, 0);
+        const fromEnd = at(0.17, side < 0 ? -0.5 : height + 0.5, 0.022, 0, 0, 0);
+        expect(checkFace(scene, fromSide, lateral)).toBeCloseTo(0.5, 4);
+        expect(checkFace(scene, fromEnd, new Vector3(0, -side, 0))).toBeCloseTo(0.5, 4);
+
+        const normal = new Vector3(-side * Math.sin(yaw), 0, -side * Math.cos(yaw));
+        const latch = door.finish ? (width / 2 - 0.21) * (door.hingeSide === 'left' ? 1 : -1) : width * 0.381;
+        for (const [x, y] of [[latch, height * 0.504], [0.13, height * 0.23], [0.13, height * 0.68]]) {
+          checkFace(scene, at(x, y, side * (depth / 2 + 0.5), 0, 0, 0), normal);
+        }
+      }
+    }
+  } finally {
+    engine.dispose();
+  }
+});
 
 test('на обоих бамперах каждой машины накладка отделена от краски и номера', () => {
   const engine = new NullEngine();
