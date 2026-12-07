@@ -116,6 +116,12 @@ export function buildPublicRooms(scene: Scene) {
       solid(box(0, 0.017, 0, 0.06, 0.005, depth), '#F8EFDA');
     }
 
+    const cinema = rooms.find(room => room.id === 'town-plaza-cinema');
+    if (cinema) {
+      const box = localBox(cinema.bounds);
+      solid(box(0, 0.012, 0, cinema.bounds.width - 0.16, 0.005, cinema.bounds.depth - 0.16), '#593044');
+    }
+
     for (const [material, batch] of batches) {
       const mesh = batch.length === 1 ? batch[0] : Mesh.MergeMeshes(batch, true, true);
       if (mesh) {

@@ -2,7 +2,7 @@ import { blockBuildings, blockUpperRooms, type BlockBuilding } from './blocks';
 import { isVehicleEntrance } from './publicDoors';
 import { localBox, type WallBox } from './structures';
 
-type RoomSpec = readonly [suffix: string, label: string];
+type RoomSpec = readonly [suffix: string, label: string, depthShare?: number];
 type FloorPlan = {
   entry: RoomSpec;
   behind?: readonly RoomSpec[];
@@ -129,7 +129,7 @@ const plans: Record<string, BuildingPlan> = {
     ground: {
       entry: ['concourse', 'Входной холл'], hall: 'center',
       left: [['clothes', 'Одежда'], ['furniture', 'Мебель']],
-      right: [['games', 'Игры'], ['news', 'Brookhaven News HQ']],
+      right: [['cinema', 'Кинотеатр', 4.12], ['games', 'Игры', 4.17], ['news', 'Brookhaven News HQ', 7.33]],
     },
     upper: {
       elevation: 4.4, entry: ['food', 'Фуд-корт'], hall: 'center',
@@ -312,18 +312,20 @@ function createInterior(building: BlockBuilding): PublicInterior {
       if (!specs) continue;
       const left = Math.min(edge, outer);
       const right = Math.max(edge, outer);
-      const pitch = (end - entryEnd) / specs.length;
+      const total = specs.reduce((sum, [, , share = 1]) => sum + share, 0);
+      let front = entryEnd;
       for (const [i, spec] of specs.entries()) {
-        const front = entryEnd + i * pitch;
+        const [, , share = 1] = spec;
         const lastRoom = i === specs.length - 1;
         const hasRearExit = lastRoom && spec[0] === plan.rearExitRoom;
-        const roomBack = hasRearExit ? back : front + pitch;
+        const roomBack = hasRearExit ? back : lastRoom ? end : front + (end - entryEnd) * share / total;
         const doorway = opening('z', edge, front, roomBack, y, ceiling, turn);
         add('wall', (left + right) / 2, y, front, right - left, ceiling - y, partition);
         if (lastRoom && reserveBack && !hasRearExit) {
           add('wall', (left + right) / 2, y, roomBack, right - left, ceiling - y, partition);
         }
         room(spec, { left, right, front, back: roomBack }, y, ceiling, doorway);
+        front = roomBack;
       }
     }
   }

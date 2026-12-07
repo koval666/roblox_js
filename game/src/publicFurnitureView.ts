@@ -1,6 +1,7 @@
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
+import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
@@ -23,6 +24,7 @@ const blue = '#729CB7';
 const red = '#B74049';
 const gold = '#D6AC5C';
 const leaf = '#528158';
+const burgundy = '#712B42';
 
 type Part = (color: string, x: number, y: number, z: number, width: number, height: number, depth: number,
   parent?: TransformNode) => void;
@@ -52,6 +54,44 @@ function buildProp(scene: Scene, { kind, bounds, cabinet }: PublicProp, part: Pa
   }
 
   switch (kind) {
+    case 'cinemaScreen':
+      part(black, 0, 0, -0.025, w, h, d - 0.05);
+      part(chalk, 0, 0.86, d / 2 - 0.045, w - 0.66, 1.91, 0.045);
+      for (const side of [-1, 1]) {
+        for (const pleat of [0.085, 0.19]) {
+          part(burgundy, side * (w / 2 - pleat), 0.32, d / 2 - 0.1, 0.1, 2.76, 0.18);
+        }
+      }
+      part(burgundy, 0, h - 0.23, d / 2 - 0.1, w, 0.23, 0.18);
+      break;
+    case 'cinemaPoster':
+      part(black, 0, 0.94, 0, w, h - 0.94, d);
+      part('#353859', 0, 0.99, d / 2, w - 0.08, h - 1.04, 0.012);
+      part(gold, 0.37, 1.82, d / 2 + 0.01, 0.18, 0.17, 0.018);
+      part(chalk, -0.27, 1.47, d / 2 + 0.01, 0.17, 0.48, 0.018);
+      part(blue, -0.27, 1.58, d / 2 + 0.022, 0.27, 0.19, 0.014);
+      break;
+    case 'popcornCounter':
+      part(burgundy, 0, 0, 0, w - 0.065, h - 0.075, d - 0.08);
+      part(walnut, 0, h - 0.075, 0, w, 0.075, d);
+      part(red, -0.33, h, -0.12, 0.69, 0.09, 0.52);
+      part(red, -0.33, h + 0.51, -0.12, 0.69, 0.10, 0.52);
+      part(glass, -0.33, h + 0.09, -0.35, 0.62, 0.42, 0.035);
+      for (const side of [-1, 1]) {
+        part(red, -0.33 + side * 0.31, h + 0.09, -0.12, 0.044, 0.42, 0.48);
+      }
+      part('#F6DA8D', -0.33, h + 0.09, -0.14, 0.52, 0.16, 0.37);
+      part(chalk, -0.32, h + 0.25, -0.19, 0.22, 0.058, 0.21);
+      break;
+    case 'cinemaSeat':
+      part(black, 0, 0, 0, w - 0.12, 0.135, d - 0.05);
+      part(burgundy, 0, 0.135, -0.035, w - 0.13, 0.35, d - 0.13);
+      part(red, 0, 0.485, 0.035, w - 0.14, 0.075, d - 0.15);
+      part(burgundy, 0, 0.49, -d / 2 + 0.09, w - 0.09, h - 0.49, 0.17);
+      for (const side of [-1, 1]) {
+        part(black, side * (w / 2 - 0.06), 0.13, -0.01, 0.115, 0.6, d - 0.13);
+      }
+      break;
     case 'bakery':
     case 'butcher': {
       const bread = kind === 'bakery';
@@ -301,6 +341,43 @@ export function buildPublicFurniture(scene: Scene, groups: readonly PublicFurnis
     return paint;
   }
 
+  function buildPopcorn(item: CarryItem, root: TransformNode) {
+    const hand = scene.getTransformNodeByName('rightArm');
+    const node = new TransformNode(item.id, scene);
+    const bucket = CreateCylinder('popcorn-bucket',
+      { height: 0.28, diameterTop: 0.31, diameterBottom: 0.22, tessellation: 10 }, scene);
+    bucket.parent = node;
+    bucket.position.y = 0.14;
+    bucket.material = material(red);
+    bucket.isPickable = false;
+    const rim = CreateCylinder('popcorn-rim', { height: 0.035, diameter: 0.317, tessellation: 10 }, scene);
+    rim.parent = node;
+    rim.position.y = 0.28;
+    rim.material = material(chalk);
+    rim.isPickable = false;
+    for (const [x, z, y] of [[-0.07, -0.05, 0.30], [0.06, -0.045, 0.31], [0, 0.055, 0.31], [0.02, 0.0, 0.35]]) {
+      const kernel = CreateBox('popcorn-kernel', { size: 0.095 }, scene);
+      kernel.parent = node;
+      kernel.position.set(x, y, z);
+      kernel.rotation.y = x * 5;
+      kernel.material = material('#F6DA8D');
+      kernel.isPickable = false;
+    }
+    function sync(held?: CarryItem) {
+      if (held === item && hand) {
+        node.parent = hand;
+        node.rotation.set(Math.PI / 2, 0, 0);
+        node.position.set(0, -0.84, -0.12);
+      } else {
+        node.parent = root;
+        node.rotation.set(0, item.collider.yaw, 0);
+        node.position.set(item.x, item.y, item.z);
+      }
+    }
+    sync();
+    return sync;
+  }
+
   const models = groups.map(({ building, rooms, tables }) => {
     const root = new TransformNode(`${building.id}-furniture`, scene);
     const batches = new Map<string, Mesh[]>();
@@ -320,6 +397,11 @@ export function buildPublicFurniture(scene: Scene, groups: readonly PublicFurnis
         signs.push({ ...sign, yaw: sign.yaw + Math.PI, background: clinic ? chalk : slate,
           color: clinic ? '#227FA5' : chalk,
           label: clinic ? '✚  ГОРОДСКАЯ БОЛЬНИЦА' : prop.kind === 'bakery' ? 'ВЫПЕЧКА' : 'МЯСНОЙ ОТДЕЛ' });
+      } else if (prop.kind === 'cinemaPoster' || prop.kind === 'popcornCounter') {
+        const poster = prop.kind === 'cinemaPoster';
+        const sign = box(0, poster ? 1.045 : 0.42, prop.bounds.depth / 2, poster ? 1.29 : 1.18, 0.28, 0);
+        signs.push({ ...sign, yaw: sign.yaw + Math.PI, background: burgundy, color: chalk,
+          label: poster ? 'ЗВЁЗДНЫЙ РЕЙС' : 'ПОПКОРН' });
       }
       function piece(color: string, x: number, y: number, z: number, width: number, height: number, depth: number,
         parent?: TransformNode) {
@@ -344,13 +426,17 @@ export function buildPublicFurniture(scene: Scene, groups: readonly PublicFurnis
     }
 
     for (const set of tables) {
+      const { items: [item] } = set;
+      if (item.kind === 'popcorn') {
+        tableUpdates.set(item, buildPopcorn(item, root));
+        continue;
+      }
       const i = scene.transformNodes.length;
       const sync = buildCarry(scene, set);
       const stand = scene.transformNodes[i];
       for (const mesh of stand.getChildMeshes(true)) {
         if (mesh instanceof Mesh) batch(mesh, (mesh.material as StandardMaterial).diffuseColor.toHexString());
       }
-      const { items: [item] } = set;
       const node = scene.getTransformNodeByName(item.id)!;
       node.parent = root;
       tableUpdates.set(item, held => {

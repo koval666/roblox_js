@@ -114,3 +114,17 @@ test('комнаты имеют уникальные ID, а верхние за�
     expect(room?.bounds.y ?? 0).toBeGreaterThan(3);
   }
 });
+
+test('кинозал расположен у первой двери справа от входного холла Haven Plaza', () => {
+  const { building, rooms } = publicInteriors.find(({ building }) => building.id === 'town-plaza')!;
+  const { bounds: hall } = rooms.find(({ id }) => id === 'town-plaza-concourse')!;
+  const cinema = rooms.find(({ id }) => id === 'town-plaza-cinema')!;
+  const offset = (room: WallBox) => ({
+    right: (room.x - building.x) * Math.cos(building.yaw) - (room.z - building.z) * Math.sin(building.yaw),
+    ahead: (room.x - building.x) * Math.sin(building.yaw) + (room.z - building.z) * Math.cos(building.yaw),
+  });
+  expect(cinema.bounds.y).toBe(hall.y);
+  const rightWing = rooms.filter(({ bounds, doorway }) => bounds.y === hall.y && doorway && offset(bounds).right > 0)
+    .sort((a, b) => offset(a.bounds).ahead - offset(b.bounds).ahead);
+  expect(rightWing.map(({ id }) => id)).toEqual(['town-plaza-cinema', 'town-plaza-games', 'town-plaza-news']);
+});

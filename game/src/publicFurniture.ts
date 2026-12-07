@@ -19,6 +19,8 @@ const designs = {
   gym: [0.78, 1.23, 1.52], stableRack: [1.16, 1.4, 0.65],
   planter: [0.58, 0.96, 0.57], toyBox: [1.24, 0.71, 0.67],
   bakery: [1.52, 1.2, 0.82], butcher: [1.52, 1.2, 0.82],
+  cinemaSeat: [0.86, 1.12, 0.83], cinemaScreen: [3.76, 3.25, 0.28],
+  cinemaPoster: [1.55, 2.26, 0.1], popcornCounter: [1.58, 0.99, 0.79],
 } as const;
 
 export type PublicFurnitureKind = keyof typeof designs;
@@ -116,9 +118,42 @@ function arrangement(building: BlockBuilding, room: PublicRoom): Arrangement {
   return arrangements[building.id][building.id === 'airport-terminal' ? room.id : suffix];
 }
 
+function furnishCinema(result: FurnishedRoom, bounds: WallBox) {
+  const box = localBox(bounds);
+  function prop(kind: PublicFurnitureKind, x: number, z: number, turn: number) {
+    const [width, height, depth] = designs[kind];
+    const collider = box(x, 0, z, width, height, depth);
+    collider.yaw += turn;
+    result.props.push({ kind, bounds: collider });
+    return collider;
+  }
+
+  prop('cinemaScreen', bounds.width / 2 - 0.25, 0, -Math.PI / 2);
+  prop('cinemaPoster', -3.35, -bounds.depth / 2 + 0.14, 0);
+  const counter = prop('popcornCounter', -3.25, bounds.depth / 2 - 0.51, Math.PI);
+  const bucket = localBox(counter)(0.39, counter.height, 0.13, 0, 0, 0);
+  result.tables.push({ table: counter, items: [{
+    id: `${result.id}-popcorn`, kind: 'popcorn', collider: counter, x: bucket.x, y: bucket.y, z: bucket.z,
+  }] });
+
+  // Ряды развёрнуты к боковой стене, вдоль свободного прохода к экрану.
+  for (const [row, x] of [-0.55, 1.65].entries()) {
+    for (const [seat, z] of [-1.10, 0.04].entries()) {
+      const collider = prop('cinemaSeat', x, z, Math.PI / 2);
+      const surfaceHeight = 0.56;
+      result.places.push({ id: `${result.id}-seat-${row + 1}-${seat + 1}`, x: collider.x, z: collider.z, yaw: collider.yaw,
+        y: collider.y + surfaceHeight + 0.2, collider, surfaceHeight, kind: 'chair' });
+    }
+  }
+}
+
 function furnishRoom(building: BlockBuilding, room: PublicRoom): FurnishedRoom {
   const result: FurnishedRoom = { id: room.id, props: [], places: [], tables: [], cabinets: [] };
   const { bounds, doorway } = room;
+  if (room.id === 'town-plaza-cinema') {
+    furnishCinema(result, bounds);
+    return result;
+  }
   const box = localBox(bounds);
   const doorwaySide = doorway && Math.sin(doorway.yaw - bounds.yaw);
   // У боковой двери используем внешнюю стену напротив проёма. В холлах

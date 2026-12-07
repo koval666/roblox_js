@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { toggleCabinet, updateCabinets } from './cabinets';
 import { toggleCarry } from './carry';
 import { movePlayer, playerRadius, segmentFraction } from './collision';
+import { actionLabel, createWorld, currentTarget, step } from './game';
 import { findInteraction, type InteractionTarget } from './interaction';
 import type { Pose } from './map';
 import { createPublicFurniture } from './publicFurniture';
@@ -72,11 +73,66 @@ describe('B04 — мебель общественных зданий', () => {
     toggleCarry(player, cup);
     expect(player.held).toBeUndefined();
   });
+
+  it('в кинозале можно взять попкорн, сесть перед экраном, встать и вернуть попкорн', () => {
+    const world = createWorld('island');
+    const plaza = world.publicFurnished.find(({ building }) => building.id === 'town-plaza')!;
+    const cinema = plaza.rooms.find(({ id }) => id === 'town-plaza-cinema')!;
+    const interior = publicInteriors.find(({ building }) => building === plaza.building)!;
+    const { bounds, doorway } = interior.rooms.find(({ id }) => id === cinema.id)!;
+    const walls = [...plaza.building.walls, ...interior.parts.filter(({ kind }) => kind !== 'floor' && kind !== 'finish')
+      .map(({ bounds }) => bounds), ...plaza.colliders];
+    const points = reachablePoints(bounds, doorway, walls);
+    const [popcorn] = cinema.tables[0].items;
+    const [seat] = cinema.places;
+    const [screen, poster] = cinema.props;
+    expect(screen.kind).toBe('cinemaScreen');
+    expect(poster.kind).toBe('cinemaPoster');
+    expect(cinema.places).toHaveLength(4);
+    expect(cinema.places.every(({ x, z, yaw }) =>
+      (screen.bounds.x - x) * Math.sin(yaw) + (screen.bounds.z - z) * Math.cos(yaw) > 0)).toBe(true);
+
+    function approach(target: typeof seat | typeof popcorn) {
+      const pose = points.map(point => aimAt(point, target, [popcorn, ...cinema.places], walls)).find(Boolean)!;
+      Object.assign(world.player, pose);
+      world.yaw = pose.yaw;
+      expect(currentTarget(world)).toBe(target);
+    }
+    function interact() {
+      step(world, { moveX: 0, moveZ: 0, look: 0, tilt: 0, interactions: 1 }, 1 / 60);
+    }
+
+    approach(popcorn);
+    expect(actionLabel(popcorn, world)).toBe('Взять попкорн');
+    interact();
+    expect(world.player.held).toBe(popcorn);
+    const mug = world.tables.flatMap(({ items }) => items).find(item => item.kind === 'mug')!;
+    expect(actionLabel(mug, world)).toBe('Сначала верните попкорн');
+
+    approach(seat);
+    expect(actionLabel(seat, world)).toBe('Сесть');
+    interact();
+    expect(world.player.rest).toBe(seat);
+    expect(actionLabel(seat, world)).toBe('Встать');
+    interact();
+    expect(world.player.rest).toBeUndefined();
+    expect(world.player.held).toBe(popcorn);
+
+    approach(popcorn);
+    expect(actionLabel(popcorn, world)).toBe('Вернуть попкорн');
+    interact();
+    expect(world.player.held).toBeUndefined();
+  });
 });
 
 function selects(point: Pose, target: InteractionTarget, targets: readonly InteractionTarget[], walls: readonly WallBox[]) {
+  return aimAt(point, target, targets, walls) !== undefined;
+}
+
+function aimAt(point: Pose, target: InteractionTarget, targets: readonly InteractionTarget[], walls: readonly WallBox[]) {
   const yaw = Math.atan2(target.x - point.x, target.z - point.z);
-  return [0, -0.8, 0.8].some(turn => findInteraction({ ...point, yaw: yaw + turn }, targets, walls) === target);
+  return [0, -0.8, 0.8].map(turn => ({ ...point, yaw: yaw + turn }))
+    .find(pose => findInteraction(pose, targets, walls) === target);
 }
 
 function reachablePoints(room: WallBox, door: WallBox | undefined, walls: readonly WallBox[]) {

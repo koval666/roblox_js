@@ -1,6 +1,6 @@
 import { playerHeight, playerRadius, segmentFraction, supportHeight, walk } from './collision';
 import { createRestPlaces, startRest, endRest, type RestPlace } from './rest';
-import { createCarrySet, toggleCarry, type CarryItem } from './carry';
+import { carryNames, createCarrySet, toggleCarry, type CarryItem } from './carry';
 import { createCabinets, toggleCabinet, updateCabinets } from './cabinets';
 import { createFurnishings } from './furnishings';
 import { loadMap, type GameMap } from './map';
@@ -185,9 +185,10 @@ export function actionLabel(target: NonNullable<ReturnType<typeof currentTarget>
     case 'cupboard': return target.isOpen ? 'Закрыть шкаф' : 'Открыть шкаф';
     case 'drawer': return target.isOpen ? 'Задвинуть ящик' : 'Выдвинуть ящик';
     case 'book':
-    case 'mug': {
-      if (player.held && player.held !== target) return 'Сначала верните ' + (player.held.kind === 'book' ? 'книгу' : 'кружку');
-      return (player.held ? 'Вернуть ' : 'Взять ') + (target.kind === 'book' ? 'книгу' : 'кружку');
+    case 'mug':
+    case 'popcorn': {
+      if (player.held && player.held !== target) return 'Сначала верните ' + carryNames[player.held.kind];
+      return (player.held ? 'Вернуть ' : 'Взять ') + carryNames[target.kind];
     }
   }
 }
@@ -242,7 +243,8 @@ export function step(world: World, actions: Actions, seconds: number) {
       case 'cupboard':
       case 'drawer': toggleCabinet(target); break;
       case 'book':
-      case 'mug': toggleCarry(player, target); break;
+      case 'mug':
+      case 'popcorn': toggleCarry(player, target); break;
     }
   }
   for (const door of world.doors) updateDoor(door, player, seconds);

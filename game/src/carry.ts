@@ -3,9 +3,15 @@ import type { House } from './map';
 import { localBox, type WallBox } from './structures';
 
 export interface CarryItem extends InteractionTarget {
-  readonly kind: 'book' | 'mug';
+  readonly kind: 'book' | 'mug' | 'popcorn';
   readonly collider: WallBox;
 }
+
+export const carryNames: Record<CarryItem['kind'], string> = {
+  book: 'книгу',
+  mug: 'кружку',
+  popcorn: 'попкорн',
+};
 
 export interface CarrySet {
   table: WallBox;
