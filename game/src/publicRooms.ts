@@ -70,7 +70,8 @@ const plans: Record<string, BuildingPlan> = {
     },
     upper: {
       elevation: 4.4, entry: ['landing', 'Холл второго этажа'], hall: 'center',
-      left: [['wards', 'Палаты'], ['treatment', 'Процедурная']], right: [['nurses', 'Пост медсестры']],
+      left: [['wards', 'Палаты'], ['treatment', 'Процедурная']],
+      right: [['nurses', 'Пост медсестры', 5], ['operating-room', 'Операционная', 4.15], ['laboratory', 'Лаборатория', 3.82]],
     },
   },
   'town-school': {

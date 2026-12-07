@@ -115,6 +115,18 @@ test('комнаты имеют уникальные ID, а верхние за�
   }
 });
 
+test('операционная и лаборатория выходят в коридор второго этажа больницы через отдельные проёмы', () => {
+  const { rooms } = publicInteriors.find(({ building }) => building.id === 'town-hospital')!;
+  const landing = rooms.find(({ id }) => id === 'town-hospital-landing')!;
+  const operatingRoom = rooms.find(({ id }) => id === 'town-hospital-operating-room')!;
+  const laboratory = rooms.find(({ id }) => id === 'town-hospital-laboratory')!;
+  for (const room of [operatingRoom, laboratory]) {
+    expect(room.bounds.y).toBe(landing.bounds.y);
+    expect(room.doorway?.width).toBeGreaterThan(1.8);
+  }
+  expect(operatingRoom.doorway).not.toEqual(laboratory.doorway);
+});
+
 test('кинозал расположен у первой двери справа от входного холла Haven Plaza', () => {
   const { building, rooms } = publicInteriors.find(({ building }) => building.id === 'town-plaza')!;
   const { bounds: hall } = rooms.find(({ id }) => id === 'town-plaza-concourse')!;

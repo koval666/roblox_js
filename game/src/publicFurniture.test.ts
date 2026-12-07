@@ -74,6 +74,49 @@ describe('B04 — мебель общественных зданий', () => {
     expect(player.held).toBeUndefined();
   });
 
+  it('в операционной можно лечь и встать, а в лаборатории открыть и закрыть шкаф и ящик', () => {
+    const world = createWorld('island');
+    const hospital = world.publicFurnished.find(({ building }) => building.id === 'town-hospital')!;
+    const interior = publicInteriors.find(({ building }) => building === hospital.building)!;
+    const surgery = hospital.rooms.find(({ id }) => id === 'town-hospital-operating-room')!;
+    const lab = hospital.rooms.find(({ id }) => id === 'town-hospital-laboratory')!;
+    const nurses = hospital.rooms.find(({ id }) => id === 'town-hospital-nurses')!;
+    expect(surgery.props.map(({ kind }) => kind)).toEqual(['clinicBed', 'computer']);
+    expect(lab.props.map(({ kind }) => kind)).toEqual(['labBench', 'wardrobe']);
+    expect(nurses.props.map(({ kind }) => kind)).toEqual(['computer', 'officeChair', 'wardrobe']);
+
+    function approach(id: string, target: InteractionTarget, targets: readonly InteractionTarget[]) {
+      const { bounds, doorway } = interior.rooms.find(room => room.id === id)!;
+      const points = reachablePoints(bounds, doorway, world.walls);
+      const pose = points.map(point => aimAt(point, target, targets, world.walls)).find(Boolean)!;
+      expect(pose, target.id).toBeDefined();
+      Object.assign(world.player, pose);
+      world.yaw = pose.yaw;
+      expect(currentTarget(world)).toBe(target);
+    }
+    function interact() {
+      step(world, { moveX: 0, moveZ: 0, look: 0, tilt: 0, interactions: 1 }, 0.5);
+    }
+
+    const [bed] = surgery.places;
+    approach(surgery.id, bed, surgery.places);
+    expect(actionLabel(bed, world)).toBe('Лечь');
+    interact();
+    expect(world.player.rest).toBe(bed);
+    interact();
+    expect(world.player.rest).toBeUndefined();
+
+    const [cabinet] = lab.cabinets;
+    expect(cabinet.targets.map(({ kind }) => kind)).toEqual(['cupboard', 'drawer']);
+    for (const target of cabinet.targets) {
+      approach(lab.id, target, cabinet.targets);
+      interact();
+      expect(target.progress).toBe(1);
+      interact();
+      expect(target.progress).toBe(0);
+    }
+  });
+
   it('в кинозале можно взять попкорн, сесть перед экраном, встать и вернуть попкорн', () => {
     const world = createWorld('island');
     const plaza = world.publicFurnished.find(({ building }) => building.id === 'town-plaza')!;
