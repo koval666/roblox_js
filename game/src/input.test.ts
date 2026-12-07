@@ -34,7 +34,7 @@ function touch(target: EventTarget, type: string, pointerId: number, clientX = 0
 }
 
 test.each([
-  [390, 844, 'touch', 1.4], [844, 390, 'touch', 1.4],
+  [390, 844, 'touch', 2], [844, 390, 'touch', 2],
   [768, 1024, 'touch', 1], [1024, 768, 'touch', 1], [390, 844, 'mouse', 1],
 ] as const)('обзор на экране %i × %i, %s', (width, height, pointerType, gain) => {
   const { canvas, input } = setup();
@@ -57,13 +57,13 @@ test.each(['pointerup', 'pointercancel', 'lostpointercapture'])('%s заверш
   touch(run, 'pointerdown', 2, 300, 100);
   touch(run, 'pointermove', 2, 200, 100);
   input.jump();
-  expect(input.consume()).toMatchObject({ moveZ: 1, run: true, look: expect.closeTo(-1.4 * Math.PI / 4), jump: true });
+  expect(input.consume()).toMatchObject({ moveZ: 1, run: true, look: expect.closeTo(-Math.PI / 2), jump: true });
   touch(canvas, 'pointerdown', 3, 300, 100);
   touch(canvas, 'pointermove', 3, 400, 100);
-  expect(input.consume()).toMatchObject({ moveZ: 1, run: true, look: expect.closeTo(1.4 * Math.PI / 4), jump: false });
+  expect(input.consume()).toMatchObject({ moveZ: 1, run: true, look: expect.closeTo(Math.PI / 2), jump: false });
   touch(run, end, 2);
   touch(canvas, 'pointermove', 3, 300, 100);
-  expect(input.consume()).toMatchObject({ moveZ: 1, run: false, look: expect.closeTo(-1.4 * Math.PI / 4) });
+  expect(input.consume()).toMatchObject({ moveZ: 1, run: false, look: expect.closeTo(-Math.PI / 2) });
 });
 
 test('обе клавиши Shift и кнопка независимы, посадка, меню и потеря фокуса сбрасывают бег', () => {
@@ -188,7 +188,7 @@ test.each(['pointerup', 'pointercancel', 'lostpointercapture'])('%s заверш
   touch(canvas, 'pointermove', 2, 100, 200);
   const moving = input.consume();
   expect(moving.moveZ).toBe(1);
-  expect(moving.look).toBeCloseTo(-1.4 * Math.PI / 2);
+  expect(moving.look).toBeCloseTo(-Math.PI);
   expect(moving.tilt).toBeCloseTo(Math.PI / 4);
   touch(canvas, end, 2);
   touch(canvas, 'pointermove', 2, 200, 100);
@@ -198,7 +198,7 @@ test.each(['pointerup', 'pointercancel', 'lostpointercapture'])('%s заверш
   touch(canvas, 'pointermove', 3, 200, 100);
   const stationary = input.consume();
   expect(stationary.moveZ).toBe(0);
-  expect(stationary.look).toBeCloseTo(-1.4 * Math.PI / 4);
+  expect(stationary.look).toBeCloseTo(-Math.PI / 2);
 });
 
 test('лишние касания игнорируются, поворот сбрасывает жесты, потеря фокуса сбрасывает весь ввод', () => {
