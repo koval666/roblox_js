@@ -44,15 +44,17 @@ test('от дороги к пирсу можно переплыть пролив
   expect(world.resets).toBe(0);
 });
 
-test('с основного пирса можно доплыть до островного дома, зайти в комнаты и вернуться', () => {
+test('с кольца через пирс можно добраться до островного дома, зайти в комнаты и вернуться', () => {
   const world = createWorld('island');
+  const junction = roadNodes['ring-pier-junction'];
   const shore = roadNodes['shore-pier'];
   const pierEnd = { x: pier.x, z: pier.z + pier.depth / 2 };
   const pierTip = { ...pierEnd, z: pierEnd.z - 1 };
   const mainlandWater = { ...pierEnd, z: pierEnd.z + 2 };
   const isletWater = { x: isletPier.x, z: isletPier.z - isletPier.depth / 2 - 2 };
   const entrance = { x: isletHome.x, z: isletHome.z - 6 };
-  Object.assign(world.player, shore);
+  Object.assign(world.player, junction);
+  expect(goTo(world, shore)).toEqual(['mainland:false']);
   expect(goTo(world, pierTip)).toEqual(['mainland:false', 'sea:false']);
   expect(world.player).toMatchObject({ swimming: false, y: pier.height });
   expect(goTo(world, mainlandWater)).toEqual(['sea:false', 'sea:true']);
@@ -88,6 +90,7 @@ test('с основного пирса можно доплыть до остро
   expect(goTo(world, mainlandWater)).toEqual(['sea:true']);
   expect(goTo(world, pierTip)).toEqual(['sea:true', 'sea:false']);
   expect(goTo(world, shore)).toEqual(['sea:false', 'mainland:false']);
+  expect(goTo(world, junction)).toEqual(['mainland:false']);
   expect(world.resets).toBe(0);
 });
 

@@ -49,7 +49,8 @@ const rooms: readonly MotelRoom[] = [
   { suffix: 'room-3', label: 'Номер 3', x: [cornerX, 6], z: [cornerZ, back], entranceX: 0.3, elevation: motelGround },
   { suffix: 'room-4', label: 'Номер 4', x: [cornerX, 0], z: [cornerZ, back], entranceX: -4.8, elevation: motelUpper },
   { suffix: 'room-5', label: 'Номер 5', x: [0, 6], z: [cornerZ, back], entranceX: 1.65, elevation: motelUpper },
-  { suffix: 'room-6', label: 'Номер 6', x: [6, right], z: [cornerZ, back], entranceX: 9.85, elevation: motelUpper },
+  // Открытая створка оставляет место, чтобы встать с кровати.
+  { suffix: 'room-6', label: 'Номер 6', x: [6, right], z: [cornerZ, back], entranceX: 10.8, elevation: motelUpper },
   { suffix: 'room-7', label: 'Номер 7', x: [left, cornerX], z: [front, -3.55], entranceZ: -6.65, elevation: motelUpper },
   { suffix: 'room-8', label: 'Номер 8', x: [left, cornerX], z: [-3.55, back], entranceZ: -1.65, elevation: motelUpper },
 ];
@@ -203,8 +204,9 @@ export function motelFacade(label: string) {
     const glazingWidth = Math.max(0.38, end - (room.entranceX ?? room.entranceZ!) - width / 2 - 0.45);
     const glazingCenter = width / 2 + 0.14 + glazingWidth / 2;
     const lobby = room.suffix === 'lobby';
-    const glassCenter = lobby ? -2.7 : glazingCenter;
-    const glassWidth = lobby ? 2.45 : glazingWidth;
+    const glassOnLeft = lobby || room.suffix === 'room-6';
+    const glassCenter = glassOnLeft ? -2.7 : glazingCenter;
+    const glassWidth = glassOnLeft ? 2.45 : glazingWidth;
     const sill = lobby ? 0.27 : 0.87;
     const glassHeight = lobby ? 2.46 : 1.46;
     for (const side of [-1, 1]) {

@@ -38,7 +38,17 @@ test('B07: фонтан → магазин → фургон → Blackhawk → Do
   go(34.25, store.approach.z);
   go(store.approach.x, store.approach.z);
   use({ ...store.at, id: store.id });
-  go(store.at.x + 1.1, store.at.z);
+  const sales = world.publicFurnished.find(group => group.building.id === 'town-grocery')!.rooms[0];
+  const bakery = sales.props.find(prop => prop.kind === 'bakery')!.bounds;
+  const butcher = sales.props.find(prop => prop.kind === 'butcher')!.bounds;
+  // Сначала проходим за край открытой створки, затем поворачиваем к витринам.
+  const aisleX = store.at.x + store.width + 0.8;
+  go(aisleX, store.at.z);
+  go(aisleX, bakery.z - 1.2);
+  go(bakery.x, bakery.z - 1.2);
+  go(butcher.x, butcher.z - 1.2);
+  go(aisleX, butcher.z - 1.2);
+  go(aisleX, store.at.z);
   go(34.25, store.at.z);
   go(26, store.at.z);
   go(26, van.z, true);

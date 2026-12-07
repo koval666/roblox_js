@@ -123,7 +123,9 @@ export const blockBuildings: readonly BlockBuilding[] = [
 
   building('airport-terminal', 'Аэропорт · Терминал', '#8FAEC4', 4.5, -91.5, 23, 17, 8.2, east,
     [['departures', -4.5, 3.5, 3.3], ['arrivals', 4.5, 3.5, 3.3]], ['gate-exit', -7.2, 2.7, 2.9]),
-  building('airport-tower', 'Диспетчерская', '#A5B6C9', -13, -91.5, 6, 6, 14.2, east),
+  // Открытая створка рядом со входом не пересекает путь по обратному маршу.
+  building('airport-tower', 'Диспетчерская', '#A5B6C9', -13, -91.5, 6, 6, 14.2, east,
+    [['main', -0.45, 2.3, 2.7]]),
   building('airport-hangar', 'Ангар', '#8C969D', -16, -123, 19, 15, 8, west,
     [['apron', 0, 11.2, 6.3]]),
   building('stables', 'Конюшни', '#AA886A', 60, 116, 11, 16, 5.7, west,

@@ -31,11 +31,10 @@ test('у передней стенки салона герой не закрыв
 });
 
 const zeroInput = { moveX: 0, moveZ: 0, look: 0, tilt: 0, interactions: 1 };
+const terminal = blockBuildings.find(building => building.id === 'airport-terminal')!;
 
-test('из терминала можно пройти через выход на перрон, подняться на борт, дойти до кухни и вернуться', () => {
+test.each(terminal.entrances)('от Jett’s через $id можно пройти к кухне самолёта и вернуться', entrance => {
   const world = createWorld('island');
-  const terminal = blockBuildings.find(building => building.id === 'airport-terminal')!;
-  const departures = terminal.entrances[0];
   const gate = terminal.rearEntrance!;
   const box = localBox(terminal);
   const inTerminal = (x: number, z: number) => box(x, 0.01, z, 0, 0, 0);
@@ -61,9 +60,14 @@ test('из терминала можно пройти через выход на
     expect(door.progress, id).toBe(1);
   }
 
-  Object.assign(world.player, departures.approach);
-  open(departures.id);
-  const checkpoint = [inTerminal(departures.offset, -6.4), inTerminal(0, -5.2), inTerminal(0, 5.35),
+  const jettsSidewalk = { x: 19.75, y: 0, z: -46 };
+  const approach = [{ x: jettsSidewalk.x, y: 0, z: -74 },
+    { x: jettsSidewalk.x, y: 0, z: entrance.approach.z }, entrance.approach];
+  Object.assign(world.player, jettsSidewalk);
+  for (const to of approach) go(to, 'от тротуара Jett’s к двери терминала');
+  open(entrance.id);
+  const checkpoint = [inTerminal(entrance.offset, -6.4), inTerminal(entrance.offset, -4.5),
+    inTerminal(0, -4.5), inTerminal(0, 5.35),
     inTerminal(gate.offset, 5.35), inTerminal(gate.offset, 6.4)];
   for (const to of checkpoint) go(to, 'регистрация, досмотр и зал посадки');
   open(gate.id);
@@ -105,7 +109,8 @@ test('из терминала можно пройти через выход на
   go(landing, 'на верхнюю площадку трапа');
   for (const to of [...apron].reverse()) go(to, 'по трапу и перрону обратно');
   for (const to of [...checkpoint].reverse()) go(to, 'назад через зал посадки и досмотр');
-  go(departures.approach, 'обратно на улицу');
+  const returnRoute = [jettsSidewalk, ...approach].reverse();
+  for (const to of returnRoute) go(to, 'обратно из терминала к Jett’s');
 });
 
 test('с перрона фургон целиком заезжает в ангар и сдаёт обратно на перрон', () => {
