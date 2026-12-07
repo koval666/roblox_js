@@ -96,6 +96,7 @@ export function createWorld(location: 'street' | 'island' = 'street') {
     driving: undefined as Vehicle | undefined,
     helicopters, piloting: undefined as Helicopter | undefined,
     chaseCamera: createChaseCamera(),
+    carExitRequested: false,
     exitBlocked: false,
     metro: {} as MetroState,
     attic: false,
@@ -143,6 +144,7 @@ export function resetPlayer(world: World) {
   world.cemetery = false;
   if (world.driving) parkVehicle(world.driving, world.surfaces);
   world.driving = undefined;
+  world.carExitRequested = false;
   resetFlight(world);
   world.exitBlocked = false;
   Object.assign(world.player, safeSpawn(world), {
@@ -201,7 +203,8 @@ export function actionLabel(target: NonNullable<ReturnType<typeof currentTarget>
       return world.exitBlocked ? 'Выход перекрыт' : 'Выйти';
     case 'vehicle':
       if (!world.driving) return 'За руль';
-      if (target.airborne || Math.abs(target.speed) > 0.01) return 'Сначала остановитесь';
+      if (world.carExitRequested) return target.airborne ? 'Ждём посадки…' : 'Торможение…';
+      if (target.airborne || target.speed !== 0) return 'Удерживайте, чтобы выйти';
       return world.exitBlocked ? 'Выход перекрыт' : 'Выйти';
     case 'switch': return target.on ? 'Выключить свет' : 'Включить свет';
     case 'chair': return 'Сесть';
@@ -227,6 +230,7 @@ export interface Actions {
   run?: boolean;
   lift?: number;
   handbrake?: boolean;
+  exitHeld?: boolean;
 }
 
 export function step(world: World, actions: Actions, seconds: number) {
@@ -296,7 +300,10 @@ export function step(world: World, actions: Actions, seconds: number) {
   world.pitch = Math.max(-0.08, Math.min(1.25, world.pitch + actions.tilt));
   if (world.piloting || world.driving) {
     if (world.piloting) fly(world, actions.moveX, actions.moveZ, actions.lift ?? 0, seconds);
-    else drive(world, actions.moveX, actions.moveZ, seconds, actions.handbrake);
+    else {
+      if (!actions.exitHeld) world.carExitRequested = false;
+      drive(world, actions.moveX, actions.moveZ, seconds, actions.handbrake);
+    }
     followVehicle(world, actions.look !== 0 || actions.tilt !== 0, seconds);
     return;
   }

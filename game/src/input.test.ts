@@ -24,9 +24,10 @@ function setup() {
   const left = Object.assign(surface(), { dataset: { drive: 'left' } });
   const handbrake = Object.assign(surface(), { dataset: { drive: 'handbrake' } });
   const run = Object.assign(surface(), { dataset: { hold: 'run' } });
+  const action = Object.assign(surface(), { dataset: { hold: 'action' } });
   const bindings = bindInput(canvas as unknown as HTMLCanvasElement, input, stick as unknown as HTMLElement,
-    [gas, left, handbrake, run] as unknown as HTMLElement[]);
-  return { canvas, stick, input, gas, left, handbrake, run, ...bindings };
+    [gas, left, handbrake, run, action] as unknown as HTMLElement[]);
+  return { canvas, stick, input, gas, left, handbrake, run, action, ...bindings };
 }
 
 function touch(target: EventTarget, type: string, pointerId: number, clientX = 0, clientY = 0) {
@@ -172,6 +173,28 @@ test('в кабине удержание пробела поднимает ве�
   window.dispatchEvent(new Event('blur'));
   expect(input.consume(false, true)).toMatchObject({ moveX: 0, lift: 0 });
   expect(input.consume()).toMatchObject({ jump: false, run: false });
+});
+
+test.each(['pointerup', 'pointercancel', 'lostpointercapture'])('%s отменяет удержание выхода, оставляя газ', end => {
+  const { input, gas, action } = setup();
+  touch(gas, 'pointerdown', 1);
+  touch(action, 'pointerdown', 2);
+  expect(input.consume(true)).toMatchObject({ moveZ: 1, exitHeld: true, interactions: 1 });
+  expect(input.consume(true)).toMatchObject({ exitHeld: true, interactions: 0 });
+  touch(action, end, 2);
+  expect(input.consume(true)).toMatchObject({ moveZ: 1, exitHeld: false, interactions: 0 });
+});
+
+test('сброс управления и потеря фокуса отменяют удержание выхода на кнопке и клавиатуре', () => {
+  const { input, action, resetControls } = setup();
+  for (const clear of [resetControls, () => window.dispatchEvent(new Event('blur'))]) {
+    input.press('KeyE');
+    touch(action, 'pointerdown', 2);
+    expect(input.consume(true).exitHeld).toBe(true);
+    clear();
+    expect(action.hasPointerCapture(2)).toBe(false);
+    expect(input.consume(true)).toMatchObject({ exitHeld: false, interactions: 0 });
+  }
 });
 
 test('нажатие кнопки действия и клавиши E попадают в одну очередь и не меняют обзор', () => {

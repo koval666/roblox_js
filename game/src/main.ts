@@ -51,10 +51,12 @@ const loop = createLoop((seconds) => {
   const rest = world.player.rest;
   const resets = world.resets;
   const pilot = world.piloting;
+  const exitBlocked = world.exitBlocked;
   const actions = input.consume(!!car, !!pilot);
   if (rest) actions.run = false;
   step(world, actions, seconds);
-  if (car !== world.driving || pilot !== world.piloting || rest !== world.player.rest || resets !== world.resets) {
+  if (car !== world.driving || pilot !== world.piloting || rest !== world.player.rest || resets !== world.resets
+    || (car && !exitBlocked && world.exitBlocked)) {
     resetControls();
   }
   if (car !== world.driving || pilot !== world.piloting) {
@@ -80,7 +82,10 @@ jump.addEventListener('click', event => {
   if (event.detail === 0) input.jump();
 });
 const label = action.querySelector('span')!;
-action.addEventListener('click', () => input.interact());
+action.addEventListener('click', event => {
+  // Указатель уже сработал на pointerdown. Повторный клик после выхода снова посадил бы игрока.
+  if (event.detail === 0) input.interact();
+});
 document.querySelector('#menu')!.addEventListener('click', () => {
   resetInput();
   menu.returnValue = '';

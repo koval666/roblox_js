@@ -10,7 +10,7 @@ export function createInput() {
   let jump = false;
 
   function press(code: string) {
-    if (code === 'KeyE' && !held.has(code)) interactions++;
+    if ((code === 'KeyE' || code === 'action') && !held.has(code)) interactions++;
     if (code === 'Space' && !held.has(code)) jump = true;
     held.add(code);
   }
@@ -26,6 +26,7 @@ export function createInput() {
       run: !driving && !piloting && (held.has('ShiftLeft') || held.has('ShiftRight') || held.has('run')),
       lift: piloting ? down('Space', 'KeyR', 'climb') - down('KeyQ', 'KeyF', 'descend') : 0,
       handbrake: driving && (held.has('Space') || held.has('handbrake')),
+      exitHeld: driving && (held.has('KeyE') || held.has('action')),
     };
     jump = false;
     look = tilt = interactions = 0;

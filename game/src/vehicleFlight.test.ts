@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { supportHeight } from './collision';
 import { drive, enterCar, leaveCar, recoverCar } from './driving';
-import { actionLabel, createWorld, resetPlayer } from './game';
+import { actionLabel, createWorld, resetPlayer, step } from './game';
 import { junctionWalls, rises } from './junctions';
 import { localBox, type WallBox } from './structures';
 import { advanceVehicle } from './vehicleMotion';
@@ -126,7 +126,29 @@ test('после удара о стену в полёте машина опус�
   expect(car.z).toBeLessThan(stopped);
 });
 
-test('выход в полёте заблокирован, сброс игрока и восстановление машины возвращают её на землю', () => {
+test('удержание выхода в прыжке не меняет полёт, машина тормозит и высаживает после посадки', () => {
+  const world = createWorld('island');
+  const [car] = world.vehicles;
+  Object.assign(car, { x: 74, y: 0, z: -7, yaw: 0, speed: 14 });
+  syncVehicle(car, world.surfaces);
+  enterCar(world, car);
+  drive(world, 0, 1e-8, 1.1);
+  const held = { moveX: 1, moveZ: 1, look: 0, tilt: 0, interactions: 1, exitHeld: true };
+  step(world, held, 0.1);
+  expect(car.airborne).toBe(true);
+  expect(car.speed).toBeCloseTo(14);
+  expect(actionLabel(car, world)).toBe('Ждём посадки…');
+  step(world, { ...held, interactions: 0 }, 0.4);
+  expect(car.airborne).toBe(false);
+  expect(car.speed).toBeGreaterThan(0);
+  expect(car.speed).toBeLessThan(14);
+  expect(world.driving).toBe(car);
+  step(world, { ...held, interactions: 0 }, 1.2);
+  expect(car.speed).toBe(0);
+  expect(world.driving).toBeUndefined();
+});
+
+test('сброс игрока и восстановление машины отменяют выход в полёте и возвращают её на землю', () => {
   for (const recover of [true, false]) {
     const world = createWorld('island');
     const [car] = world.vehicles;
@@ -138,7 +160,7 @@ test('выход в полёте заблокирован, сброс игрок
     car.speed = 0;
     leaveCar(world);
     expect(world.driving).toBe(car);
-    expect(actionLabel(car, world)).toBe('Сначала остановитесь');
+    expect(actionLabel(car, world)).toBe('Ждём посадки…');
     if (recover) {
       expect(recoverCar(world)).toBe(true);
       expect(car).toMatchObject({ x: car.spawn.x, z: car.spawn.z });
@@ -147,6 +169,7 @@ test('выход в полёте заблокирован, сброс игрок
       expect(world.driving).toBeUndefined();
       expect(car.z).toBeCloseTo(8.4);
     }
+    expect(world.carExitRequested).toBe(false);
     expect(car).toMatchObject({ airborne: false, speed: 0, verticalSpeed: 0 });
     expect(car.y).toBeCloseTo(supportHeight(car, world.surfaces));
     expect(car.collider.y).toBe(car.y);

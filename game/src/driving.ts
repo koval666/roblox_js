@@ -13,6 +13,7 @@ export function recoverCar(world: World) {
   world.chaseCamera = createChaseCamera();
   world.yaw = car.yaw;
   world.pitch = 0.32;
+  world.carExitRequested = false;
   world.exitBlocked = false;
   return true;
 }
@@ -21,9 +22,11 @@ export function drive(world: World, steer: number, throttle: number, seconds: nu
   const car = world.driving;
   if (!car) return;
   const canDrive = world.location === 'island' ? canDriveOnIsland : undefined;
-  advanceVehicle(car, steer, throttle, seconds, world.walls, world.surfaces, world.groundSize, canDrive, handbrake);
+  advanceVehicle(car, steer, throttle, seconds, world.walls, world.surfaces, world.groundSize,
+    canDrive, handbrake, world.carExitRequested);
   Object.assign(world.player, driverSeat(car));
   if (car.speed !== 0) world.exitBlocked = false;
+  if (world.carExitRequested && !car.airborne && car.speed === 0) leaveCar(world);
 }
 
 export function enterCar(world: World, car: Vehicle) {
@@ -37,8 +40,9 @@ export function enterCar(world: World, car: Vehicle) {
 
 export function leaveCar(world: World) {
   const car = world.driving;
-  if (!car || car.airborne || Math.abs(car.speed) > 0.01) return;
-  car.speed = 0;
+  if (!car) return;
+  world.carExitRequested = car.airborne || car.speed !== 0;
+  if (world.carExitRequested) return;
   car.slipAngle = 0;
   for (const exit of exitPoints(car)) {
     const sill = exit.y;

@@ -128,7 +128,7 @@ function slideVehicle(car: Vehicle, next: WallBox, distance: number, hit: { nx: 
 export function advanceVehicle(
   car: Vehicle, moveX: number, moveZ: number, seconds: number,
   walls: readonly WallBox[], surfaces: readonly WallBox[], groundSize: number,
-  canDrive?: (body: WallBox) => boolean, handbrake = false,
+  canDrive?: (body: WallBox) => boolean, handbrake = false, stopRequested = false,
 ): void {
   // На предельной скорости шаг короче 14 см, меньше ступени supportHeight даже на склоне 1:1.
   const count = Math.max(1, Math.ceil(seconds * 120));
@@ -138,8 +138,10 @@ export function advanceVehicle(
     const previousSpeed = car.speed;
     const previousSlip = car.slipAngle;
     if (!car.airborne) {
-      car.speed = nextSpeed(car.speed, moveZ, dt, handbrake);
-      steer(car, moveX, moveZ, dt, handbrake);
+      // Вычисляем тормоз на каждом подшаге, чтобы после остановки не включить реверс.
+      const throttle = stopRequested ? -Math.sign(car.speed) : moveZ;
+      car.speed = nextSpeed(car.speed, throttle, dt, handbrake && !stopRequested);
+      steer(car, stopRequested ? 0 : moveX, throttle, dt, handbrake && !stopRequested);
     }
     const distance = (previousSpeed + car.speed) * dt / 2;
     if (!distance && !car.airborne) break;
