@@ -38,6 +38,13 @@ const loop = createLoop((seconds) => {
 const menu = document.querySelector('dialog')!;
 const notice = menu.querySelector('p')!;
 const action = document.querySelector<HTMLButtonElement>('#action')!;
+const jump = document.querySelector<HTMLButtonElement>('#jump')!;
+jump.addEventListener('pointerdown', event => {
+  if (event.button === 0) input.jump();
+});
+jump.addEventListener('click', event => {
+  if (event.detail === 0) input.jump();
+});
 const label = action.querySelector('span')!;
 action.addEventListener('click', () => input.interact());
 document.querySelector('#menu')!.addEventListener('click', () => {
@@ -73,9 +80,11 @@ view.scene.onAfterRenderObservable.addOnce(() => {
 });
 engine.runRenderLoop(() => {
   if (document.hidden || menu.open) return;
-  loop.frame(performance.now());
+  const seconds = loop.frame(performance.now());
   const target = currentTarget(world);
-  view.sync(target);
+  const hideJump = !!(world.driving || world.player.rest);
+  if (jump.hidden !== hideJump) jump.hidden = hideJump;
+  view.sync(target, seconds);
   if (world.driving) {
     const value = Math.round(world.driving.speed * 3.6) + ' км/ч';
     if (speed.value !== value) speed.value = value;

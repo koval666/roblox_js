@@ -7,9 +7,11 @@ export function createInput() {
   let look = 0;
   let tilt = 0;
   let interactions = 0;
+  let jump = false;
 
   function press(code: string) {
     if (code === 'KeyE' && !held.has(code)) interactions++;
+    if (code === 'Space' && !held.has(code)) jump = true;
     held.add(code);
   }
 
@@ -18,13 +20,15 @@ export function createInput() {
     const x = stickX + down('KeyD', 'ArrowRight', 'right') - down('KeyA', 'ArrowLeft', 'left');
     const z = stickZ + down('KeyW', 'ArrowUp', 'gas') - down('KeyS', 'ArrowDown', 'reverse');
     const length = driving ? 1 : Math.max(1, Math.hypot(x, z));
-    const actions = { moveX: x / length, moveZ: z / length, look, tilt, interactions };
+    const actions = { moveX: x / length, moveZ: z / length, look, tilt, interactions, jump };
+    jump = false;
     look = tilt = interactions = 0;
     return actions;
   }
 
   function reset() {
     held.clear();
+    jump = false;
     stickX = stickZ = 0;
     look = tilt = interactions = 0;
   }
@@ -32,6 +36,7 @@ export function createInput() {
   return {
     press, consume, reset,
     interact() { interactions++; },
+    jump() { jump = true; },
     setStick(x: number, z: number) {
       stickX = x;
       stickZ = z;
@@ -67,6 +72,10 @@ export function bindInput(canvas: HTMLCanvasElement, input: ReturnType<typeof cr
     if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.target instanceof HTMLElement &&
         (event.target.isContentEditable || event.target.matches('input, textarea, select'))) return;
+    if (event.code === 'Space') {
+      if (event.target instanceof HTMLElement && event.target.closest('dialog')) return;
+      event.preventDefault();
+    }
     if (event.code === 'Escape') {
       reset();
       return;

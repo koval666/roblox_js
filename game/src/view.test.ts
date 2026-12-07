@@ -2,7 +2,8 @@ import { toggleDoor, updateDoor } from './doors';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { expect, test } from 'vitest';
-import { createWorld, step } from './game';
+import { playerHeight } from './collision';
+import { createWorld, resetPlayer, step } from './game';
 import { createInput } from './input';
 import { createView } from './view';
 
@@ -107,6 +108,122 @@ test('в комнате камера остаётся перед стеной и
   }
 });
 
+test('повороты на 90° и 180° занимают 0,1 и 0,2 с при 30, 60 и 120 кадрах/с', () => {
+  const engine = new NullEngine();
+  try {
+    const world = createWorld();
+    const { scene, sync } = createView(engine, world);
+    const avatar = scene.getTransformNodeByName('player')!;
+    for (const fps of [30, 60, 120]) {
+      for (const target of [Math.PI / 2, Math.PI]) {
+        resetPlayer(world);
+        sync(undefined, 0);
+        expect(avatar.rotation.y).toBe(0);
+        world.player.yaw = target;
+        const frames = fps * (target === Math.PI ? 0.2 : 0.1);
+        for (let frame = 1; frame <= frames + 1; frame++) {
+          sync(undefined, 1 / fps);
+          expect(avatar.rotation.y).toBeCloseTo(target * Math.min(frame / frames, 1));
+        }
+      }
+    }
+  } finally {
+    engine.dispose();
+  }
+});
+
+test('на границе ±180° тело идёт короткой дугой и меняет направление с текущего угла', () => {
+  const engine = new NullEngine();
+  try {
+    const world = createWorld();
+    const degree = Math.PI / 180;
+    world.player.yaw = 170 * degree;
+    const { scene, sync } = createView(engine, world);
+    const avatar = scene.getTransformNodeByName('player')!;
+    world.player.yaw = -170 * degree;
+    sync(undefined, 1 / 60);
+    expect(avatar.rotation.y / degree).toBeCloseTo(185);
+    world.player.yaw = 140 * degree;
+    sync(undefined, 1 / 60);
+    expect(avatar.rotation.y / degree).toBeCloseTo(170);
+    sync(undefined, 1 / 20);
+    expect(avatar.rotation.y / degree).toBeCloseTo(140);
+  } finally {
+    engine.dispose();
+  }
+});
+
+test('клавиатура, стик и камера реагируют сразу, после остановки тело плавно завершает поворот', () => {
+  const engine = new NullEngine();
+  try {
+    const world = createWorld();
+    const input = createInput();
+    const { scene, sync } = createView(engine, world);
+    const avatar = scene.getTransformNodeByName('player')!;
+    function frame() {
+      step(world, input.consume(), 1 / 60);
+      sync(undefined, 1 / 60);
+    }
+    input.press('KeyD');
+    frame();
+    expect(avatar.position.x).toBeGreaterThan(world.map.spawn.x);
+    expect(world.player.yaw).toBeCloseTo(Math.PI / 2);
+    expect(avatar.rotation.y).toBeCloseTo(Math.PI / 12);
+    input.release('KeyD');
+    input.setStick(-1, 0);
+    frame();
+    expect(avatar.position.x).toBeCloseTo(world.map.spawn.x);
+    expect(world.player.yaw).toBeCloseTo(-Math.PI / 2);
+    expect(avatar.rotation.y).toBeCloseTo(0);
+    input.setStick(0, 0);
+    input.orbit(Math.PI / 2);
+    frame();
+    expect(scene.activeCamera!.position.z).toBeCloseTo(world.player.z);
+    expect(avatar.rotation.y).toBeCloseTo(-Math.PI / 12);
+    for (let i = 0; i < 5; i++) frame();
+    expect(avatar.rotation.y).toBeCloseTo(-Math.PI / 2);
+  } finally {
+    engine.dispose();
+  }
+});
+
+test('в прыжке колени сгибаются плавно, предмет остаётся в руке, тень возвращается на земле', () => {
+  const engine = new NullEngine();
+  try {
+    const world = createWorld();
+    const { scene, sync } = createView(engine, world);
+    const knee = scene.getTransformNodeByName('leftKnee')!;
+    const arm = scene.getTransformNodeByName('rightArm')!;
+    const shade = scene.getMeshByName('shade')!;
+    const avatar = scene.getTransformNodeByName('player')!;
+    const [book] = world.tables[0].items;
+    world.player.held = book;
+    world.player.grounded = false;
+    world.player.y += 0.5;
+    sync(undefined, 0.05);
+    const bend = knee.rotation.x;
+    expect(bend).toBeGreaterThan(0);
+    expect(shade.isEnabled()).toBe(false);
+    sync(undefined, 0.05);
+    expect(knee.rotation.x).toBeGreaterThan(bend);
+    expect(scene.getTransformNodeByName(book.id)!.parent).toBe(arm);
+    expect(arm.rotation.x).toBeCloseTo(-Math.PI / 2);
+    for (const mesh of avatar.getChildMeshes()) {
+      mesh.computeWorldMatrix(true);
+      expect(mesh.getBoundingInfo().boundingBox.maximumWorld.y).toBeLessThanOrEqual(world.player.y + playerHeight);
+    }
+    world.player.grounded = true;
+    world.player.y = world.map.spawn.y;
+    sync(undefined, 0.05);
+    expect(shade.isEnabled()).toBe(true);
+    expect(knee.rotation.x).toBeCloseTo(bend);
+    sync(undefined, 0.05);
+    expect(knee.rotation.x).toBeCloseTo(0);
+  } finally {
+    engine.dispose();
+  }
+});
+
 test('руки и ноги двигаются попарно и останавливаются даже при повороте камеры', () => {
   const engine = new NullEngine();
   try {
@@ -118,7 +235,7 @@ test('руки и ноги двигаются попарно и останавл
     const arm = scene.getTransformNodeByName('leftArm')!;
     input.press('KeyD');
     step(world, input.consume(), 0.125);
-    sync();
+    sync(undefined, 0.125);
     const yaw = world.player.yaw;
     expect(scene.getTransformNodeByName('player')!.rotation.y).toBeCloseTo(yaw);
     expect(Math.abs(leg.rotation.x)).toBeGreaterThan(0.1);

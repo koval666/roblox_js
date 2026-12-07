@@ -157,13 +157,14 @@ test('ручной и автоматический возврат сохраня
   go(world, 1, 2);
   resetPlayer(world);
   expect(world.player).toBe(player);
-  expect(world).toEqual(initial);
+  expect(world).toEqual({ ...initial, resets: 1 });
   player.x = world.groundSize / 2 - 0.01;
   go(world, 1, 0);
-  expect(world).toEqual(initial);
-  for (const invalid of [{ y: -1 }, { x: Infinity }, { z: -world.groundSize }]) {
+  expect(world).toEqual({ ...initial, resets: 2 });
+  const invalidPositions = [{ y: -1 }, { x: Infinity }, { z: -world.groundSize }];
+  for (const [index, invalid] of invalidPositions.entries()) {
     Object.assign(player, invalid);
     go(world, 1, 0);
-    expect(world).toEqual(initial);
+    expect(world).toEqual({ ...initial, resets: 3 + index });
   }
 });

@@ -5,6 +5,10 @@ type Point = Pick<WallBox, 'x' | 'y' | 'z'>;
 export const playerRadius = 0.6;
 export const playerHeight = 2.1;
 const epsilon = 1e-7;
+const stepHeight = 0.2;
+// Уровни декоративных покрытий и пола отличаются на 1–2 сантиметра.
+const clearance = 0.02;
+const gravity = 18;
 
 // Переносим отрезок в систему стены и пересекаем интервалы по трём осям.
 // Расширение границ на полуширину тела позволяет проверять весь путь его центра.
@@ -16,7 +20,14 @@ function firstHit(
   let normalX = 0;
   let normalZ = 0;
   for (const wall of walls) {
-    if (walking && wall.surface) continue;
+    let padding = radius;
+    if (walking && wall.surface) {
+      const feet = from.y - halfHeight - clearance;
+      // Опору под ногами обрабатывает supportHeight. У края верхней площадки
+      // сужаем зазор к ногам, чтобы можно было пройти последние ступени.
+      if (wall.y <= feet + epsilon || wall.y + wall.height <= feet + stepHeight + epsilon) continue;
+      padding = Math.min(radius, wall.y - feet);
+    }
     const cos = Math.cos(wall.yaw);
     const sin = Math.sin(wall.yaw);
     const x = from.x - wall.x;
@@ -46,8 +57,8 @@ function firstHit(
 
     if (!plane(wall.y - from.y - halfHeight, -dy, 0, 0)
       || !plane(from.y - wall.y - wall.height - halfHeight, dy, 0, 0)
-      || !clip(x * cos - z * sin, dx * cos - dz * sin, wall.width / 2 + radius, cos, -sin)
-      || !clip(x * sin + z * cos, dx * sin + dz * cos, wall.depth / 2 + radius, sin, cos)) continue;
+      || !clip(x * cos - z * sin, dx * cos - dz * sin, wall.width / 2 + padding, cos, -sin)
+      || !clip(x * sin + z * cos, dx * sin + dz * cos, wall.depth / 2 + padding, sin, cos)) continue;
 
     fraction = Math.max(0, enter);
     normalX = nx;
@@ -62,8 +73,6 @@ export function segmentFraction(from: Point, to: Point, walls: readonly WallBox[
 }
 
 export function movePlayer(from: Point, dx: number, dz: number, walls: readonly WallBox[]) {
-  // Уровень декоративных покрытий улицы и пола отличается на 1–2 сантиметра.
-  const clearance = 0.02;
   const halfHeight = (playerHeight - clearance) / 2;
   const center = { x: from.x, y: from.y + clearance + halfHeight, z: from.z };
   // После касания проецируем остаток шага на стену и снова проверяем путь до угла.
@@ -81,32 +90,70 @@ export function movePlayer(from: Point, dx: number, dz: number, walls: readonly 
   return { x: center.x, z: center.z };
 }
 
+function edgeDistance(point: Point, wall: WallBox) {
+  const x = point.x - wall.x;
+  const z = point.z - wall.z;
+  const cos = Math.cos(wall.yaw);
+  const sin = Math.sin(wall.yaw);
+  return Math.min(wall.width / 2 - Math.abs(x * cos - z * sin),
+    wall.depth / 2 - Math.abs(x * sin + z * cos));
+}
+
 // Из всех опор под ногами доступна самая высокая в пределах одной ступени.
 // Этаж над головой остаётся потолком, пока герой не поднялся по лестнице.
 export function supportHeight(point: Point, surfaces: readonly WallBox[]) {
   let floor = 0;
   for (const surface of surfaces) {
-    const x = point.x - surface.x;
-    const z = point.z - surface.z;
-    const cos = Math.cos(surface.yaw);
-    const sin = Math.sin(surface.yaw);
-    const edge = Math.min(surface.width / 2 - Math.abs(x * cos - z * sin),
-      surface.depth / 2 - Math.abs(x * sin + z * cos));
+    const edge = edgeDistance(point, surface);
     if (edge < -epsilon) continue;
     const ratio = surface.surface === 'slope' ? Math.min(1, edge / slopeRun(surface)) : 1;
     const top = surface.y + surface.height * ratio;
-    if (top <= point.y + 0.2 + epsilon) floor = Math.max(floor, top);
+    if (top <= point.y + stepHeight + epsilon) floor = Math.max(floor, top);
   }
   return floor;
 }
 
-export function walk(from: Point, dx: number, dz: number, walls: readonly WallBox[], surfaces: readonly WallBox[]) {
-  // Даже за длинный шаг не пропускаем промежуточные ступени.
-  const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.12));
+type Walker = Point & { verticalSpeed?: number; grounded?: boolean };
+
+export function walk(from: Walker, dx: number, dz: number, walls: readonly WallBox[], surfaces: readonly WallBox[], seconds = 0) {
+  // Даже за длинный шаг не пропускаем промежуточные ступени и вершину прыжка.
+  const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.12), Math.ceil(seconds * 60));
+  const dt = seconds / count;
+  let { verticalSpeed = 0, grounded = true } = from;
   let position = from;
   for (let i = 0; i < count; i++) {
     const next = movePlayer(position, dx / count, dz / count, walls);
-    position = { ...next, y: supportHeight({ ...next, y: position.y }, surfaces) };
+    position = { ...next, y: position.y };
+    let floor = supportHeight(position, surfaces);
+    let ceiling = Infinity;
+    for (const wall of walls) {
+      const top = wall.y + wall.height;
+      const above = wall.y >= position.y + playerHeight - epsilon;
+      // На низкое препятствие можно запрыгнуть. При спуске нельзя провалиться
+      // внутрь него, даже если над ним осталась только часть тела.
+      const below = !wall.surface && top > floor && top <= position.y + clearance;
+      if (!(above || below) || edgeDistance(position, wall) <= -playerRadius + epsilon) continue;
+      if (above) ceiling = Math.min(ceiling, wall.y - playerHeight);
+      if (below) floor = top;
+    }
+    if (grounded && position.y - floor <= stepHeight + epsilon) {
+      position.y = floor;
+      continue;
+    }
+    grounded = false;
+    position.y += (verticalSpeed - gravity * dt / 2) * dt;
+    verticalSpeed -= gravity * dt;
+    if (position.y >= ceiling) {
+      position.y = ceiling;
+      verticalSpeed = 0;
+    }
+    if (position.y <= floor + epsilon) {
+      position.y = floor;
+      if (verticalSpeed <= 0) {
+        verticalSpeed = 0;
+        grounded = true;
+      }
+    }
   }
-  return position;
+  return { x: position.x, y: position.y, z: position.z, verticalSpeed, grounded };
 }

@@ -10,6 +10,7 @@ import { drive, enterCar, leaveCar } from './driving';
 import { houseCeiling, houseFloor, houseLevels, houseWalls, localBox, type WallBox } from './structures';
 
 const initialPitch = 0.22;
+const jumpSpeed = 6.6;
 
 export function createWorld() {
   const map = loadMap();
@@ -48,7 +49,11 @@ export function createWorld() {
     walls,
     surfaces: walls.filter(wall => wall.surface),
     groundSize: 120,
-    player: { ...map.spawn, walkDistance: 0, rest: undefined as RestPlace | undefined, held: undefined as CarryItem | undefined },
+    resets: 0,
+    player: {
+      ...map.spawn, walkDistance: 0, verticalSpeed: 0, grounded: true,
+      rest: undefined as RestPlace | undefined, held: undefined as CarryItem | undefined,
+    },
     yaw: map.spawn.yaw,
     pitch: initialPitch,
   };
@@ -74,10 +79,13 @@ function safeSpawn(world: World) {
 }
 
 export function resetPlayer(world: World) {
+  world.resets++;
   if (world.driving) world.driving.speed = world.driving.steering = 0;
   world.driving = undefined;
   world.exitBlocked = false;
-  Object.assign(world.player, safeSpawn(world), { walkDistance: 0, rest: undefined, held: undefined });
+  Object.assign(world.player, safeSpawn(world), {
+    walkDistance: 0, verticalSpeed: 0, grounded: true, rest: undefined, held: undefined,
+  });
   world.yaw = world.map.spawn.yaw;
   world.pitch = initialPitch;
 }
@@ -90,7 +98,9 @@ function outside(world: World) {
 export function currentTarget(world: World) {
   if (world.driving) return world.driving;
   if (world.player.rest) return world.player.rest;
-  return findInteraction({ ...world.player, yaw: world.yaw }, world.targets, world.walls);
+  const target = findInteraction({ ...world.player, yaw: world.yaw }, world.targets, world.walls);
+  if (!world.player.grounded && (target?.kind === 'vehicle' || target?.kind === 'chair' || target?.kind === 'bed')) return;
+  return target;
 }
 
 export function actionLabel(target: NonNullable<ReturnType<typeof currentTarget>>, world: World) {
@@ -121,12 +131,14 @@ export interface Actions {
   look: number;
   tilt: number;
   interactions: number;
+  jump?: boolean;
 }
 
 export function step(world: World, actions: Actions, seconds: number) {
   if (outside(world)) return resetPlayer(world);
   const { player } = world;
   const previousCar = world.driving;
+  const canJump = player.grounded && !player.rest && !previousCar;
   world.yaw += actions.look;
   for (let i = 0; i < actions.interactions; i++) {
     const target = currentTarget(world);
@@ -167,12 +179,15 @@ export function step(world: World, actions: Actions, seconds: number) {
   const distance = 4 * seconds;
   const dx = distance * (actions.moveX * cos + actions.moveZ * sin);
   const dz = distance * (actions.moveZ * cos - actions.moveX * sin);
-  const { x, y, z } = walk(player, dx, dz, world.walls, world.surfaces);
+  if (actions.jump && canJump) {
+    player.grounded = false;
+    player.verticalSpeed = jumpSpeed;
+  }
+  const next = walk(player, dx, dz, world.walls, world.surfaces, seconds);
+  const { x, z } = next;
   const walked = Math.hypot(x - player.x, z - player.z);
   player.walkDistance = walked > 1e-6 ? player.walkDistance + walked : 0;
   if (player.walkDistance) player.yaw = Math.atan2(x - player.x, z - player.z);
-  player.x = x;
-  player.y = y;
-  player.z = z;
+  Object.assign(player, next);
   if (outside(world)) resetPlayer(world);
 }

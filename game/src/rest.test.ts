@@ -89,7 +89,7 @@ test('в повёрнутом доме аватар лежит вдоль кро
     const [, bed] = createRestPlaces({ ...house, yaw: Math.PI / 4 });
     buildRestPlaces(scene, [bed]);
     const syncAvatar = buildAvatar(scene, name => new StandardMaterial(name, scene));
-    const player = { x: 0, y: 0, z: 0, yaw: 0, walkDistance: 0, held: undefined };
+    const player = { ...createWorld().player, x: 0, y: 0, z: 0, yaw: 0 };
     startRest(player, bed);
     syncAvatar({ ...player, rest: bed });
 

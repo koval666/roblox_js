@@ -88,7 +88,9 @@ export function createView(engine: AbstractEngine, world: World) {
   camera.minZ = 0.05;
   const radius = 8.2;
   const target = Vector3.Zero();
-  function sync(focus = currentTarget(world)) {
+  let previousResets = world.resets;
+  let wasOnFoot = false;
+  function sync(focus = currentTarget(world), seconds = 0) {
     syncDoors();
     syncVehicles();
     syncCabinets();
@@ -109,7 +111,12 @@ export function createView(engine: AbstractEngine, world: World) {
     const obstacles = own ? world.walls.filter(wall => wall !== own.collider) : world.walls;
     const fraction = segmentFraction(target, camera.position, obstacles, 0.2);
     Vector3.LerpToRef(target, camera.position, fraction, camera.position);
-    syncAvatar(player, !world.driving && radius * fraction > 0.8);
+    // При появлении и смене позы направление задаёт точка размещения героя.
+    const onFoot = !world.driving && !player.rest;
+    const animate = onFoot && wasOnFoot && previousResets === world.resets;
+    syncAvatar(player, !world.driving && radius * fraction > 0.8, animate ? seconds : undefined);
+    previousResets = world.resets;
+    wasOnFoot = onFoot;
     if (shoulder) {
       target.x += Math.sin(world.yaw) * 0.85;
       target.z += Math.cos(world.yaw) * 0.85;

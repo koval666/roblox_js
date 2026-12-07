@@ -7,6 +7,14 @@ import type { World } from './game';
 
 type Triple = [number, number, number];
 
+// Разворот на 180° за 0,2 с. Сохраняем непрерывный угол даже на границе ±π.
+function turnTowards(yaw: number, target: number, seconds: number) {
+  const difference = target - yaw;
+  const arc = Math.atan2(Math.sin(difference), Math.cos(difference));
+  const limit = 5 * Math.PI * seconds;
+  return yaw + Math.max(-limit, Math.min(limit, arc));
+}
+
 export function buildAvatar(scene: Scene, matte: (name: string, color: string) => StandardMaterial) {
   const root = new TransformNode('player', scene);
   const body = new TransformNode('body', scene);
@@ -76,19 +84,23 @@ export function buildAvatar(scene: Scene, matte: (name: string, color: string) =
   shade.material = matte('shadow', '#202137');
   shade.material.alpha = 0.25;
 
-  return (player: World['player'], visible = true) => {
+  let jump = 0;
+  return (player: World['player'], visible = true, seconds?: number) => {
     const { rest } = player;
     const sitting = rest?.kind === 'chair';
     const lying = rest?.kind === 'bed';
     root.setEnabled(visible);
     root.position.set(player.x, player.y, player.z);
-    root.rotation.y = player.yaw;
-    shade.setEnabled(!rest);
+    root.rotation.y = seconds === undefined ? player.yaw : turnTowards(root.rotation.y, player.yaw, seconds);
+    shade.setEnabled(!rest && player.grounded);
+    const airborne = !rest && !player.grounded;
+    if (seconds === undefined) jump = airborne ? 1 : 0;
+    else jump = Math.max(0, Math.min(1, jump + (airborne ? 1 : -1) * seconds * 10));
     backpack.setEnabled(!lying);
     pocket.setEnabled(!lying);
     badge.setEnabled(!lying);
     body.rotation.x = lying ? -Math.PI / 2 : 0;
-    left.knee.rotation.x = right.knee.rotation.x = sitting ? Math.PI / 2 : 0;
+    left.knee.rotation.x = right.knee.rotation.x = sitting ? Math.PI / 2 : 0.9 * jump;
     left.leg.position.y = right.leg.position.y = sitting ? 0.87 : 0.75;
     if (sitting) {
       body.position.set(0, rest.surfaceHeight - 0.72, 0.1);
@@ -99,9 +111,11 @@ export function buildAvatar(scene: Scene, matte: (name: string, color: string) =
     }
     if (lying) body.position.set(0, rest.surfaceHeight + 0.26, 0.99);
     else body.position.setAll(0);
-    const swing = lying ? 0 : Math.sin(player.walkDistance * Math.PI);
-    left.leg.rotation.x = right.arm.rotation.x = 0.48 * swing;
-    right.leg.rotation.x = left.arm.rotation.x = -0.48 * swing;
+    const swing = lying ? 0 : 0.48 * Math.sin(player.walkDistance * Math.PI) * (1 - jump);
+    left.leg.rotation.x = swing - 0.55 * jump;
+    right.leg.rotation.x = -swing - 0.55 * jump;
+    left.arm.rotation.x = -swing - 1.2 * jump;
+    right.arm.rotation.x = swing - 1.2 * jump;
     if (player.held) right.arm.rotation.x = lying ? 0 : -Math.PI / 2;
   };
 }

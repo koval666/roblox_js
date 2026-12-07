@@ -69,6 +69,22 @@ test('руль и газ с клавиатуры независимы, в пеш
   expect(input.consume().moveX).toBeCloseTo(Math.SQRT1_2);
 });
 
+test('прыжок срабатывает один раз и не мешает ходьбе и обзору', () => {
+  const input = createInput();
+  input.press('Space');
+  expect(input.consume().jump).toBe(true);
+  input.press('Space');
+  expect(input.consume().jump).toBe(false);
+  input.release('Space');
+  input.setStick(0, 1);
+  input.orbit(0.3);
+  input.jump();
+  expect(input.consume()).toMatchObject({ jump: true, moveZ: 1, look: 0.3 });
+  input.jump();
+  input.reset();
+  expect(input.consume().jump).toBe(false);
+});
+
 test('нажатие кнопки действия и клавиши E попадают в одну очередь и не меняют обзор', () => {
   const input = createInput();
   input.interact();
