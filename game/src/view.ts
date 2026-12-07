@@ -30,6 +30,7 @@ import { buildPublicRooms } from './publicRoomsView';
 import { buildPublicFurniture } from './publicFurnitureView';
 import { buildOutdoors } from './outdoorsView';
 import { buildStops } from './stopsView';
+import { buildPrison } from './prisonView';
 import { buildPark } from './parkView';
 import { buildDoors } from './doorView';
 import { currentTarget, type World } from './game';
@@ -69,6 +70,7 @@ export function createView(engine: AbstractEngine, world: World) {
     buildPublicRooms(scene);
     buildOutdoors(scene);
     buildStops(scene);
+    buildPrison(scene);
     buildPark(scene);
     scene.fogStart = 60;
     scene.fogEnd = 185;

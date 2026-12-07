@@ -280,6 +280,12 @@
 
 | ID и место | Родитель | Источник | Положение и соседи | Подход и вход | Этапы |
 | --- | --- | --- | --- | --- | --- |
+| `outer-prison` Тюрьма | `outer-tunnel-airport` | [Путеводитель](https://www.brookhavenrp.com/guides/locations-worth-knowing), [обзор](references.md#тюрьма) | Напротив аэропорта у арки, вход `(50, −124)`. Адрес предварительный | Постоянный вход для посетителей без покупки и выбора роли | [x] B02, [x] B03, [x] B04, [x] B05 |
+| `outer-prison-visitors` Приёмная | `outer-prison` | Обзор, 1:10 и 2:20 | У входа для посетителей | С улицы в коридор | [x] B03, [x] B04 |
+| `outer-prison-office` Кабинет начальника | `outer-prison` | Путеводитель | Внутри корпуса | Из коридора | [x] B03, [x] B04 |
+| `outer-prison-cells` Камеры | `outer-prison` | Обзор, глава о камерах и дворе | Внутри корпуса | Из коридора | [x] B03, [x] B04 |
+| `outer-prison-canteen` Столовая | `outer-prison` | Путеводитель | Внутри корпуса | Из коридора | [x] B03, [x] B04 |
+| `outer-prison-yard` Двор | `outer-prison` | Обзор, 4:40 | Рядом с корпусом | Из здания и обратно | [x] B05 |
 | `lake` Озеро | `outer-rise-hospital` | К B | Вблизи `lake-plot` между верхним краем и `ring-rise-hospital` | Подход к воде, границы берега и выходы ? | G01, G02 |
 | `mountain` Гора с деревьями | `outer-rise-hospital` | К C | Метка `(440, 100)`, с внешней стороны кольца у `ring-hospital-rise` | По схеме к району тянется `rise-edge-road`, выход на склон ? | G02 |
 | `woods` Лес у лесного участка | `outer-tunnel-airport` | К E | Окрестность `woods-plot` со стороны `shore-tunnel-airport` | Границы леса и дорожка ? | G02 |

@@ -12,6 +12,7 @@ import { parkSeats, parkWalls } from './park';
 import { blockWalls, cafeSeats } from './blocks';
 import { outdoorSeats, outdoorWalls } from './outdoors';
 import { stopSeats, stopWalls } from './stops';
+import { createPrisonDoors, prisonSeats, prisonWalls } from './prison';
 import { createPlaneDoor, createPlaneGalley, planeSeats } from './plane';
 import { createPublicDoors } from './publicDoors';
 import { publicInteriorWalls } from './publicRooms';
@@ -48,10 +49,10 @@ export function createWorld(location: 'street' | 'island' = 'street') {
   });
   if (island) walls.push(...islandWalls, ...terrainWalls, ...parkWalls, ...blockWalls,
     ...publicInteriorWalls, ...junctionWalls, ...outdoorWalls, ...stopWalls);
-  if (island) walls.push(...roofWalls, ...entranceWalls);
+  if (island) walls.push(...roofWalls, ...entranceWalls, ...prisonWalls);
   const houses = map.objects.filter(object => object.type === 'house');
   const doors = houses.map(createDoor);
-  if (island) doors.push(...createPublicDoors(), createPlaneDoor());
+  if (island) doors.push(...createPublicDoors(), createPlaneDoor(), ...createPrisonDoors());
   const vehicles = createVehicles();
   if (island) {
     vehicles.forEach((car, i) => {
@@ -84,7 +85,7 @@ export function createWorld(location: 'street' | 'island' = 'street') {
     cabinets.push(...home.cabinets);
     walls.push(...home.colliders);
   }
-  const fixedSeats = island ? [...parkSeats, ...cafeSeats, ...outdoorSeats, ...planeSeats, ...stopSeats] : [];
+  const fixedSeats = island ? [...parkSeats, ...cafeSeats, ...outdoorSeats, ...planeSeats, ...stopSeats, ...prisonSeats] : [];
   return {
     location,
     map,
