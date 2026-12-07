@@ -34,6 +34,8 @@ import { buildPrison } from './prisonView';
 import { attic, atticEntry } from './attic';
 import { buildPoliceAttic, buildPoliceCell } from './atticView';
 import { buildBunker } from './bunkerView';
+import { cemeteryCoffin } from './cemetery';
+import { buildCemetery, buildCemeteryCoffin } from './cemeteryView';
 import { buildPark } from './parkView';
 import { buildDoors } from './doorView';
 import { currentTarget, type World } from './game';
@@ -77,6 +79,8 @@ export function createView(engine: AbstractEngine, world: World) {
     buildStops(scene);
     buildPrison(scene);
     buildPark(scene);
+    buildCemetery(scene);
+    buildCemeteryCoffin(scene);
     scene.fogStart = 60;
     scene.fogEnd = 185;
   } else {
@@ -177,7 +181,7 @@ export function createView(engine: AbstractEngine, world: World) {
     // При работе с предметами смотрим через плечо, чтобы герой не заслонял ручки.
     const shoulder = focus && !player.rest && focus.kind !== 'door' && focus.kind !== 'vehicle'
       && focus.kind !== 'ladder' && focus.kind !== 'helicopter' && focus.kind !== 'metro'
-      && focus.kind !== 'attic' && !station ? 0.5 : 0;
+      && focus.kind !== 'attic' && focus.kind !== 'cemetery' && !station ? 0.5 : 0;
     camera.position.set(
       x - horizontal * Math.sin(world.yaw - shoulder),
       target.y + radius * Math.sin(pitch),
@@ -186,7 +190,7 @@ export function createView(engine: AbstractEngine, world: World) {
     if (car) camera.position.y = Math.max(0.2, camera.position.y);
     // Оставляем место для ближней плоскости даже при косом взгляде вдоль стены.
     const own = world.driving ?? world.piloting ?? player.rest;
-    const walls = station?.walls ?? (world.attic ? attic.walls : world.walls);
+    const walls = station?.walls ?? (world.attic ? attic.walls : world.cemetery ? cemeteryCoffin.walls : world.walls);
     const obstacles = own ? walls.filter(wall => wall !== own.collider) : walls;
     const fraction = segmentFraction(target, camera.position, obstacles, 0.2);
     Vector3.LerpToRef(target, camera.position, fraction, camera.position);

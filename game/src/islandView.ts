@@ -3,6 +3,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
+import { cemeteryOpening } from './cemetery';
 import { islandBounds, islandRows } from './island';
 import { beachWidth } from './terrain';
 
@@ -37,12 +38,32 @@ export function buildIsland(scene: Scene) {
   for (let i = 1; i < islandRows.length; i++) {
     const a = islandRows[i - 1];
     const b = islandRows[i];
-    function strip(color: Color3, leftA: number, rightA: number, leftB: number, rightB: number) {
+    function strip(color: Color3, leftA: number, rightA: number, leftB: number, rightB: number, xA = a.x, xB = b.x) {
+      if (xA >= xB) return;
       const n = positions.length / 3;
-      positions.push(a.x, 0, leftA, b.x, 0, leftB, b.x, 0, rightB, a.x, 0, rightA);
+      positions.push(xA, 0, leftA, xB, 0, leftB, xB, 0, rightB, xA, 0, rightA);
       for (let j = 0; j < 4; j++) colors.push(color.r, color.g, color.b, 1);
       if (leftB < rightB) indices.push(n, n + 1, n + 2);
       if (leftA < rightA) indices.push(n, n + 2, n + 3);
+    }
+
+    function mainlandGrass(leftA: number, rightA: number, leftB: number, rightB: number) {
+      const { minX, maxX, minZ, maxZ } = cemeteryOpening;
+      const from = Math.max(a.x, minX);
+      const to = Math.min(b.x, maxX);
+      if (from >= to || Math.max(leftA, leftB) > minZ || Math.min(rightA, rightB) < maxZ) {
+        strip(grass, leftA, rightA, leftB, rightB);
+        return;
+      }
+      const at = (start: number, end: number, x: number) => start + (end - start) * (x - a.x) / (b.x - a.x);
+      const leftFrom = at(leftA, leftB, from);
+      const rightFrom = at(rightA, rightB, from);
+      const leftTo = at(leftA, leftB, to);
+      const rightTo = at(rightA, rightB, to);
+      strip(grass, leftA, rightA, leftFrom, rightFrom, a.x, from);
+      strip(grass, leftFrom, minZ, leftTo, minZ, from, to);
+      strip(grass, maxZ, rightFrom, maxZ, rightTo, from, to);
+      strip(grass, leftTo, rightTo, leftB, rightB, to, b.x);
     }
     if (!a.main || !b.main) {
       strip(sea, min.z, max.z, min.z, max.z);
@@ -56,13 +77,14 @@ export function buildIsland(scene: Scene) {
     if (a.lake && b.lake) {
       const bankA = lakeBank(a.lake);
       const bankB = lakeBank(b.lake);
-      strip(grass, ma.start, bankA.start, mb.start, bankB.start);
+      mainlandGrass(ma.start, bankA.start, mb.start, bankB.start);
       strip(sand, bankA.start, a.lake.start, bankB.start, b.lake.start);
       strip(lake, a.lake.start, a.lake.end, b.lake.start, b.lake.end);
       strip(sand, a.lake.end, bankA.end, b.lake.end, bankB.end);
-      strip(grass, bankA.end, ma.end, bankB.end, mb.end);
+      mainlandGrass(bankA.end, ma.end, bankB.end, mb.end);
     } else {
-      strip(tip(a.main, b.main) ? sand : grass, ma.start, ma.end, mb.start, mb.end);
+      if (tip(a.main, b.main)) strip(sand, ma.start, ma.end, mb.start, mb.end);
+      else mainlandGrass(ma.start, ma.end, mb.start, mb.end);
     }
     if (a.islet && b.islet) {
       const ia = inland(a.islet, 4);

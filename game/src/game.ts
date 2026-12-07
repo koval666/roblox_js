@@ -15,6 +15,7 @@ import { stopSeats, stopWalls } from './stops';
 import { createPrisonDoors, prisonSeats, prisonWalls } from './prison';
 import { attic, atticDestinationClear, atticEntry, atticExit, bunkClimb, onUpperBunk, policeCellWalls, useAtticPassage } from './attic';
 import { bunkerWalls, createBunker, updateBunker } from './bunker';
+import { cemeteryCoffin, cemeteryExit, cemeteryLanding, cemeteryWalls, entersCemetery } from './cemetery';
 import { createPlaneDoor, createPlaneGalley, planeSeats } from './plane';
 import { createPublicDoors } from './publicDoors';
 import { publicInteriorWalls } from './publicRooms';
@@ -53,7 +54,7 @@ export function createWorld(location: 'street' | 'island' = 'street') {
   });
   if (island) walls.push(...islandWalls, ...terrainWalls, ...parkWalls, ...blockWalls,
     ...publicInteriorWalls, ...junctionWalls, ...outdoorWalls, ...stopWalls);
-  if (island) walls.push(...roofWalls, ...entranceWalls, ...prisonWalls, ...policeCellWalls);
+  if (island) walls.push(...roofWalls, ...entranceWalls, ...prisonWalls, ...policeCellWalls, ...cemeteryWalls);
   const bunker = island ? createBunker() : undefined;
   if (bunker) walls.push(...bunkerWalls, bunker.panel);
   const houses = map.objects.filter(object => object.type === 'house');
@@ -99,6 +100,7 @@ export function createWorld(location: 'street' | 'island' = 'street') {
     metro: {} as MetroState,
     attic: false,
     bunker,
+    cemetery: false,
     targets: [...doors, ...switches, ...places, ...fixedSeats, ...vehicles, ...helicopters.map(helicopterTarget), ...(island ? ladders : []),
       ...(island ? [...stations.map(station => station.down), bunkClimb] : []),
       ...tables.flatMap(t => t.items), ...cabinets.flatMap(c => c.targets)],
@@ -138,6 +140,7 @@ export function resetPlayer(world: World) {
   world.resets++;
   world.metro = {};
   world.attic = false;
+  world.cemetery = false;
   if (world.driving) parkVehicle(world.driving, world.surfaces);
   world.driving = undefined;
   resetFlight(world);
@@ -151,7 +154,7 @@ export function resetPlayer(world: World) {
 
 function outside(world: World) {
   const { x, y, z } = world.player;
-  const floor = world.metro.station?.y ?? (world.attic ? attic.y : 0);
+  const floor = world.metro.station?.y ?? (world.attic ? attic.y : world.cemetery ? cemeteryCoffin.y : 0);
   return !Number.isFinite(x + y + z) || y < floor - 0.1
     || Math.max(Math.abs(x), y, Math.abs(z)) > world.groundSize / 2;
 }
@@ -163,6 +166,7 @@ export function currentTarget(world: World) {
   if (world.player.rest) return world.player.rest;
   const player = { ...world.player, yaw: world.yaw };
   if (world.attic) return player.grounded ? findInteraction(player, [atticExit], attic.walls) : undefined;
+  if (world.cemetery) return player.grounded ? findInteraction(player, [cemeteryExit], cemeteryCoffin.walls) : undefined;
   const station = world.metro.station;
   if (station) {
     if (!world.player.grounded) return;
@@ -183,6 +187,7 @@ export function actionLabel(target: NonNullable<ReturnType<typeof currentTarget>
   if (player.rest) return 'Встать';
   switch (target.kind) {
     case 'attic': return atticDestinationClear(world, target) ? target.label : 'Выход перекрыт';
+    case 'cemetery': return cemeteryLanding(world) ? target.label : 'Выход перекрыт';
     case 'metro':
       if (!world.metro.station) return 'Спуститься в метро';
       return world.metro.station.exits.some(at => landingClear(at, world.walls)) ? 'На улицу' : 'Выход перекрыт';
@@ -236,6 +241,14 @@ export function step(world: World, actions: Actions, seconds: number) {
     if (!target) break;
     switch (target.kind) {
       case 'attic': return useAtticPassage(world, target);
+      case 'cemetery': {
+        const landing = cemeteryLanding(world);
+        if (!landing) return;
+        world.cemetery = false;
+        Object.assign(player, landing, { walkDistance: 0, verticalSpeed: 0, grounded: true });
+        world.yaw = landing.yaw;
+        return;
+      }
       case 'metro': return usePassage(world, target.stationId);
       case 'ladder':
         if (landingClear(target.destination, world.walls)) {
@@ -298,7 +311,7 @@ export function step(world: World, actions: Actions, seconds: number) {
   }
   const speed = actions.run ? 7 : walkSpeed;
   const distance = speed * seconds;
-  const area = world.metro.station ?? (world.attic ? attic : undefined);
+  const area = world.metro.station ?? (world.attic ? attic : world.cemetery ? cemeteryCoffin : undefined);
   const { walls, surfaces } = area ?? walkingObstacles(world, distance);
   const next = !area && world.location === 'island'
     ? walkAndSwim(player, moveX, moveZ, walls, surfaces, seconds, speed)
@@ -308,5 +321,9 @@ export function step(world: World, actions: Actions, seconds: number) {
   player.walkDistance = walked > 1e-6 ? player.walkDistance + walked : 0;
   if (player.walkDistance) player.yaw = Math.atan2(x - player.x, z - player.z);
   Object.assign(player, next);
+  if (!area && world.location === 'island' && entersCemetery(player)) {
+    world.cemetery = true;
+    player.grounded = false;
+  }
   if (outside(world)) resetPlayer(world);
 }

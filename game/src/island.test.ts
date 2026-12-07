@@ -1,6 +1,7 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { expect, test } from 'vitest';
+import { cemeteryOpening } from './cemetery';
 import { movePlayer, playerRadius, walk } from './collision';
 import { islandBounds, islandPoint, islandSpawn, islandSurface, islandWalls } from './island';
 import { buildIsland } from './islandView';
@@ -66,7 +67,7 @@ test('границы останавливают игрока с запасом �
   }
 });
 
-test('вид сверху покрывает весь мир, цвет каждого треугольника соответствует поверхности', () => {
+test('вид сверху покрывает мир вокруг шахты, цвет каждого треугольника соответствует поверхности', () => {
   const engine = new NullEngine();
   try {
     const mesh = buildIsland(new Scene(engine));
@@ -92,7 +93,9 @@ test('вид сверху покрывает весь мир, цвет кажд�
       expect(colors[color + 2] > colors[color + 1]).toBe(surface === 'lake' || surface === 'sea');
     }
     expect(surfaces).toEqual(new Set(['mainland', 'lake', 'islet', 'sea']));
-    expect(area).toBeCloseTo((max.x - min.x) * (max.z - min.z));
+    const { minX, maxX, minZ, maxZ } = cemeteryOpening;
+    const openingArea = (maxX - minX) * (maxZ - minZ);
+    expect(area).toBeCloseTo((max.x - min.x) * (max.z - min.z) - openingArea);
   } finally {
     engine.dispose();
   }
