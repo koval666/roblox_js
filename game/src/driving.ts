@@ -38,6 +38,7 @@ export function leaveCar(world: World) {
   const car = world.driving;
   if (!car || Math.abs(car.speed) > 0.01) return;
   car.speed = 0;
+  car.slipAngle = 0;
   for (const exit of exitPoints(car)) {
     exit.y = supportHeight({ ...exit, y: car.y + 1 }, world.surfaces);
     if (Math.abs(exit.y - car.y) > 0.65 || Math.max(Math.abs(exit.x), Math.abs(exit.z)) > world.groundSize / 2 - playerRadius) continue;

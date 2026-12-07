@@ -38,11 +38,13 @@ test('тормоз останавливает машину перед задни
   expect(car.speed).toBe(0);
 });
 
-test('при повороте задним ходом курс меняется в противоположную сторону', () => {
+test('накатом при повороте задним ходом курс меняется в противоположную сторону', () => {
   const [forward] = createVehicles();
   const [reverse] = createVehicles();
-  drive(forward, 1, 1, 1);
-  drive(reverse, -1, 1, 1);
+  drive(forward, 1, 1);
+  drive(reverse, -1, 1);
+  drive(forward, 0, 1, 1);
+  drive(reverse, 0, 1, 1);
   expect(forward.yaw).toBeGreaterThan(forward.spawn.yaw);
   expect(reverse.yaw - reverse.spawn.yaw).toBeCloseTo(forward.spawn.yaw - forward.yaw);
   const lowSpeedAngle = forward.steering;

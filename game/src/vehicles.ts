@@ -74,6 +74,7 @@ export interface Vehicle extends InteractionTarget {
   yaw: number;
   speed: number;
   steering: number;
+  slipAngle: number;
   wheelAngle: number;
 }
 
@@ -83,7 +84,7 @@ export function createVehicles(): Vehicle[] {
     return {
       id, color, ...pose, kind: 'vehicle', model,
       spawn: { ...pose }, collider: { ...pose, width, depth, height },
-      speed: 0, steering: 0, wheelAngle: 0,
+      speed: 0, steering: 0, slipAngle: 0, wheelAngle: 0,
     };
   });
 }

@@ -104,7 +104,7 @@ function safeSpawn(world: World) {
 
 export function resetPlayer(world: World) {
   world.resets++;
-  if (world.driving) world.driving.speed = world.driving.steering = 0;
+  if (world.driving) world.driving.speed = world.driving.steering = world.driving.slipAngle = 0;
   world.driving = undefined;
   world.exitBlocked = false;
   Object.assign(world.player, safeSpawn(world), {

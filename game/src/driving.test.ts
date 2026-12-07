@@ -87,4 +87,8 @@ test('камера и водитель следуют за машиной при
   expect(world.driving).toBe(car);
   expect(world.player).toMatchObject(driverSeat(car));
   expect(world.yaw).toBe(car.yaw);
+  step(world, gas, 0.5);
+  expect(car.slipAngle).toBeGreaterThan(0);
+  resetPlayer(world);
+  expect(car).toMatchObject({ speed: 0, steering: 0, slipAngle: 0 });
 });

@@ -7,6 +7,9 @@ const reverseLimit = 6;
 const acceleration = 6;
 const braking = 12;
 const coasting = 3;
+const maxSlipAngle = 0.25;
+const gripSpeed = 8;
+const slipResponse = 0.2;
 
 function nextSpeed(speed: number, throttle: number, seconds: number) {
   if (!throttle || speed * throttle < 0) {
@@ -57,11 +60,21 @@ export function advanceVehicle(
     const speed = nextSpeed(car.speed, moveZ, dt);
     const distance = (car.speed + speed) * dt / 2;
     car.speed = speed;
-    // На большой скорости ограничиваем угол передних колёс. Задний ход меняет знак дуги.
-    car.steering = moveX * 0.55 / (1 + Math.abs(speed) / 10);
+    // На старте тяга срывает заднюю ось. С ростом скорости сцепление возвращается.
+    const ratio = Math.min(1, Math.abs(speed) / gripSpeed);
+    const grip = ratio * ratio * (3 - 2 * ratio);
+    const target = maxSlipAngle * moveX * Math.abs(moveX) * Math.max(0, moveZ) * (1 - grip);
+    const previousSlip = car.slipAngle;
+    car.slipAngle = speed > 0 ? target + (previousSlip - target) * Math.exp(-dt / slipResponse) : 0;
+    // В заносе отпущенный руль возвращается постепенно, чтобы кузов не обрывал поворот.
+    const returnTime = 0.1 * Math.abs(car.slipAngle) / maxSlipAngle;
+    car.steering = !moveX && returnTime ? car.steering * Math.exp(-dt / returnTime)
+      : moveX * 0.55 / (1 + Math.abs(speed) / 10);
     if (!distance) break;
-    const turn = distance * Math.tan(car.steering) / car.model.wheelbase;
-    const heading = car.yaw + turn / 2;
+    // Центр смещается наружу. Доворачиваем кузов так, чтобы передняя ось сохранила дугу.
+    const slip = (previousSlip + car.slipAngle) / 2;
+    const turn = distance * (Math.tan(car.steering) + 2 * Math.sin(slip)) / car.model.wheelbase;
+    const heading = car.yaw + turn / 2 - slip;
     next.x = car.x + Math.sin(heading) * distance;
     next.z = car.z + Math.cos(heading) * distance;
     next.yaw = car.yaw + turn;
@@ -69,6 +82,7 @@ export function advanceVehicle(
     next.y = supportHeight(next, surfaces);
     if ((canDrive && !canDrive(next)) || !isFree(next, car.collider, walls, groundSize)) {
       car.speed = 0;
+      car.slipAngle = 0;
       break;
     }
     car.x = next.x;
@@ -95,7 +109,7 @@ export function recoverVehicle(
       if (Math.abs(spot.y - car.spawn.y) > 0.2) continue;
       if ((canDrive && !canDrive(spot)) || !isFree(spot, car.collider, walls, groundSize)) continue;
       const { x, y, z, yaw } = spot;
-      Object.assign(car, { x, y, z, yaw, speed: 0, steering: 0, wheelAngle: 0 });
+      Object.assign(car, { x, y, z, yaw, speed: 0, steering: 0, slipAngle: 0, wheelAngle: 0 });
       syncVehicle(car);
       return true;
     }
