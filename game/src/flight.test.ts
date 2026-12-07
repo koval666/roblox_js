@@ -214,6 +214,62 @@ test('тонкие стена и потолок останавливают по�
   expect(h.y).toBeLessThan(y);
 });
 
+test.each([0, 1])('вертолёт %i скользит вдоль препятствия на уровне винта и может отвернуть', index => {
+  const world = createWorld('island');
+  const h = world.helicopters[index];
+  enterHelicopter(world, h);
+  for (const yaw of [0, 0.7]) for (const side of [-1, 1]) for (const direction of [-1, 1]) {
+    const start = { x: 0, y: 40, z: 0, yaw };
+    const offset = yaw ? 4.56 : 4.6;
+    const wall = localBox(start)(side * offset, 2.95, 0, 0.02, 0.05, 80);
+    world.walls.push(wall);
+    function route(fps: number) {
+      Object.assign(h, start, { airborne: true, yaw: yaw + direction * side * 0.32, speed: direction * 20 });
+      syncHelicopter(h);
+      const across = () => side * (h.x * Math.cos(yaw) - h.z * Math.sin(yaw));
+      const along = () => direction * (h.x * Math.sin(yaw) + h.z * Math.cos(yaw));
+      for (let i = 0; i < fps; i++) {
+        const before = along();
+        fly(world, 0, direction, 0, 1 / fps);
+        expect(across()).toBeLessThanOrEqual(offset - 0.01 - 4.55 + 1e-8);
+        expect((along() - before) * fps).toBeGreaterThan(14);
+        expect((along() - before) * fps).toBeLessThan(20);
+      }
+      expect(direction * h.speed).toBeLessThan(19);
+      expect(h.rotorAngle).toBeGreaterThan(0);
+      for (let i = 0; i < fps / 2; i++) fly(world, -direction * side, direction, 0, 1 / fps);
+      expect(across()).toBeLessThan(-0.9);
+      return [h.x, h.z, h.yaw, h.speed];
+    }
+    const reference = route(120);
+    expect(route(60)).toEqual(reference);
+    expect(route(30)).toEqual(reference);
+    world.walls.pop();
+  }
+});
+
+test.each([30, 60, 120])('винты расходятся по касательной, в тупике скольжение прекращается при %i кадрах/с', fps => {
+  const { world, h, other } = pilot();
+  Object.assign(h, { x: 0, y: 40, z: 0, yaw: 0.32, speed: 20, airborne: true });
+  Object.assign(other, { x: 9.11, y: 40, z: 0 });
+  syncHelicopter(h);
+  syncHelicopter(other);
+  for (let i = 0; i < fps / 3; i++) {
+    fly(world, 0, 1, 0, 1 / fps);
+    expect(Math.hypot(h.x - other.x, h.z - other.z)).toBeGreaterThanOrEqual(9.1);
+  }
+  expect(h.z).toBeGreaterThan(5);
+  const box = localBox({ ...h, yaw: 0 });
+  world.walls.push(box(4.6, 0, 0, 0.02, 5, 30), box(0, 0, 8, 30, 5, 0.02));
+  const z = h.z;
+  for (let i = 0; i < fps; i++) fly(world, 0, 1, 0, 1 / fps);
+  expect(h.speed).toBe(0);
+  expect(h.z - z).toBeGreaterThan(3);
+  expect(h.z - z).toBeLessThanOrEqual(8 - 0.01 - 4.55);
+  fly(world, -1, 1, 0, 0.2);
+  expect(h.yaw).toBeLessThan(0.01);
+});
+
 test('над ограждением сохраняется граница острова, при развороте можно вернуться', () => {
   const { world, h } = pilot();
   Object.assign(h, { x: islandBounds.min.x + 6, y: 98, airborne: true });

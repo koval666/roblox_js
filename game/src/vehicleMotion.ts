@@ -1,4 +1,5 @@
 import { supportHeight } from './collision';
+import { slide, slideSpeed } from './slide';
 import { localBox, rampHeight, type WallBox } from './structures';
 import { ambulance, syncVehicle, type Vehicle } from './vehicles';
 
@@ -50,29 +51,76 @@ function crestSpeed(car: Vehicle, heading: number, surfaces: readonly WallBox[])
   return Math.min(4.5, car.speed * rise / run);
 }
 
-// Проекции прямоугольников должны перекрываться на обеих осях каждого из них.
-export function separated(a: WallBox, b: WallBox) {
+// Из двух граней a выбираем ближайшую к b. Если хотя бы одна проекция
+// не пересекается, прямоугольники уже разделены.
+function contactFace(a: WallBox, b: WallBox) {
   const x = b.x - a.x;
   const z = b.z - a.z;
   const cos = Math.cos(a.yaw);
   const sin = Math.sin(a.yaw);
   const c = Math.abs(Math.cos(b.yaw - a.yaw));
   const s = Math.abs(Math.sin(b.yaw - a.yaw));
-  return Math.abs(x * cos - z * sin) >= (a.width + c * b.width + s * b.depth) / 2
-    || Math.abs(x * sin + z * cos) >= (a.depth + s * b.width + c * b.depth) / 2;
+  const u = x * cos - z * sin;
+  const side = (a.width + c * b.width + s * b.depth) / 2 - Math.abs(u);
+  if (side <= 0) return;
+  const v = x * sin + z * cos;
+  const end = (a.depth + s * b.width + c * b.depth) / 2 - Math.abs(v);
+  if (end <= 0) return;
+  const sign = (side < end ? u : v) < 0 ? -1 : 1;
+  return side < end ? { nx: sign * cos, nz: -sign * sin, depth: side }
+    : { nx: sign * sin, nz: sign * cos, depth: end };
 }
 
-function isFree(body: WallBox, own: WallBox, walls: readonly WallBox[], groundSize: number) {
+export function separated(a: WallBox, b: WallBox) {
+  return !contactFace(a, b);
+}
+
+function collision(body: WallBox, car: Vehicle, walls: readonly WallBox[], groundSize: number) {
   const cos = Math.abs(Math.cos(body.yaw));
   const sin = Math.abs(Math.sin(body.yaw));
   if (2 * Math.abs(body.x) + body.width * cos + body.depth * sin > groundSize
-    || 2 * Math.abs(body.z) + body.depth * cos + body.width * sin > groundSize) return false;
+    || 2 * Math.abs(body.z) + body.depth * cos + body.width * sin > groundSize) return 'edge' as const;
   for (const wall of walls) {
-    if (wall === own || wall.surface === 'slope' || wall.y >= body.y + body.height) continue;
+    if (wall === car.collider || wall.surface === 'slope' || wall.y >= body.y + body.height) continue;
     if (wall.surface === 'ramp' && rampHeight(body, wall) <= body.y + 0.2) continue;
     // Низкие бордюры и пол под машиной проезжаем, перекрытия над дорогой проверяем по высоте.
     if (wall.y + wall.height <= body.y + (wall.surface ? 0.2 : 0)) continue;
-    if (!separated(body, wall) && !separated(wall, body)) return false;
+    const face = contactFace(wall, body);
+    if (!face) continue;
+    const corner = contactFace(body, wall);
+    if (!corner) continue;
+    // На выезде за торец ограды ближайшей может стать уже боковина
+    // машины. Пока нас разделяла грань ограды, ведём кузов вдоль неё.
+    if (face.depth <= corner.depth || separated(wall, { ...body, x: car.x, z: car.z, yaw: car.yaw })) return face;
+    return { nx: -corner.nx, nz: -corner.nz, depth: corner.depth };
+  }
+}
+
+function slideVehicle(car: Vehicle, next: WallBox, distance: number, hit: { nx: number; nz: number; depth: number }) {
+  const { nx, nz, depth } = hit;
+  const dx = next.x - car.x;
+  const dz = next.z - car.z;
+  const tangent = slide(dx, dz, nx, nz);
+  const outward = dx * nx + dz * nz;
+  if (!tangent && outward <= 0) return false;
+
+  // Удерживаем угол кузова, когда водитель доворачивает в стену.
+  // При повороте от неё задний угол описывает дугу. Даём ему место,
+  // сохраняя общую длину шага в пределах пробега колёс.
+  const turn = next.yaw - car.yaw;
+  const away = turn * distance * (nx * Math.cos(car.yaw) - nz * Math.sin(car.yaw)) > 0;
+  if (away) {
+    const normal = outward + depth + 1e-7;
+    if (Math.abs(normal) >= Math.abs(distance)) return false;
+    const along = Math.sign(dx * nz - dz * nx) * Math.sqrt(distance ** 2 - normal ** 2);
+    next.x = car.x + normal * nx + along * nz;
+    next.z = car.z + normal * nz - along * nx;
+  } else {
+    // До первого касания оставляем свободную часть шага по нормали.
+    const normal = turn ? 1e-7 : outward + depth + 1e-7;
+    next.yaw = car.yaw;
+    next.x = car.x + (tangent?.x ?? dx) + nx * normal;
+    next.z = car.z + (tangent?.z ?? dz) + nz * normal;
   }
   return true;
 }
@@ -102,14 +150,26 @@ export function advanceVehicle(
     next.x = car.x + Math.sin(heading) * distance;
     next.z = car.z + Math.cos(heading) * distance;
     next.yaw = car.yaw + turn;
-    next.y = car.y;
-    next.y = supportHeight(next, surfaces);
     let vy = car.verticalSpeed;
-    if (!car.airborne && car.speed > 10 && next.y < car.y - 1e-7) vy = crestSpeed(car, heading, surfaces);
-    let y = car.airborne || vy > 0 ? Math.max(next.y, car.y + (vy - gravity * dt / 2) * dt) : next.y;
-    // Проверяем весь объём до дороги, чтобы после удара можно было опуститься на месте.
-    next.height = car.model.height + (y - next.y);
-    if ((canDrive && !canDrive(next)) || !isFree(next, car.collider, walls, groundSize)) {
+    let y = car.y;
+    function checkStep() {
+      next.y = car.y;
+      next.y = supportHeight(next, surfaces);
+      vy = !car.airborne && car.speed > 10 && next.y < car.y - 1e-7
+        ? crestSpeed(car, heading, surfaces) : car.verticalSpeed;
+      y = car.airborne || vy > 0 ? Math.max(next.y, car.y + (vy - gravity * dt / 2) * dt) : next.y;
+      // Проверяем весь объём до дороги, чтобы после удара можно было опуститься на месте.
+      next.height = car.model.height + (y - next.y);
+      if (canDrive && !canDrive(next)) return 'edge' as const;
+      return collision(next, car, walls, groundSize);
+    }
+    let hit = checkStep();
+    if (hit && hit !== 'edge' && slideVehicle(car, next, distance, hit)) {
+      // За первым препятствием может быть второе, например в тупике.
+      hit = checkStep();
+      if (!hit) car.speed = slideSpeed(car.speed, acceleration, car.speed < 0 ? reverseLimit : forwardLimit, dt, 0.55);
+    }
+    if (hit) {
       car.speed = 0;
       car.slipAngle = 0;
       if (!car.airborne) break;
@@ -117,10 +177,10 @@ export function advanceVehicle(
       next.y = supportHeight(car, surfaces);
       y = Math.max(next.y, car.y + (vy - gravity * dt / 2) * dt);
     } else {
+      car.wheelAngle += Math.sign(distance) * Math.hypot(next.x - car.x, next.z - car.z) / car.model.wheelRadius;
       car.x = next.x;
       car.z = next.z;
       car.yaw = next.yaw;
-      car.wheelAngle += distance / car.model.wheelRadius;
     }
     car.y = y;
     car.airborne = y > next.y;
@@ -150,7 +210,7 @@ export function recoverVehicle(
       // При переносе на склон нет предыдущего шага, с которого можно было бы подняться.
       spot.y = supportHeight({ ...spot, y: Infinity }, surfaces);
       if (Math.abs(spot.y - car.spawn.y) > 0.2) continue;
-      if ((canDrive && !canDrive(spot)) || !isFree(spot, car.collider, walls, groundSize)) continue;
+      if ((canDrive && !canDrive(spot)) || collision(spot, car, walls, groundSize)) continue;
       const { x, y, z, yaw } = spot;
       Object.assign(car, { x, y, z, yaw, wheelAngle: 0 });
       parkVehicle(car, surfaces);

@@ -71,14 +71,23 @@ test('с прямым рулём и задним ходом заноса нет,
   expect(car.z - z).toBeCloseTo(radius * (Math.cos(16 / radius) - 1), 3);
 });
 
-test('при заносе задний угол кузова упирается в стену, остановка и восстановление сбрасывают занос', () => {
+test.each([30, 60, 120])('при заносе задний угол скользит по стене при %s кадрах/с', fps => {
   const [car] = createVehicles();
   const wall = localBox(car)(-1.5, 0, 0, 0.02, 2, 10);
-  advanceVehicle(car, 1, 1, 0.5, [wall], [], 120);
-  const edge = car.z + (Math.abs(Math.sin(car.yaw)) * car.model.width
-    + Math.abs(Math.cos(car.yaw)) * car.model.depth) / 2;
-  expect(edge).toBeLessThanOrEqual(wall.z - wall.width / 2);
+  let edge = 0;
+  for (let i = 0; i < fps / 2; i++) {
+    const x = car.x;
+    advanceVehicle(car, 1, 1, 1 / fps, [wall], [], 120);
+    edge = car.z + (Math.abs(Math.sin(car.yaw)) * car.model.width
+      + Math.abs(Math.cos(car.yaw)) * car.model.depth) / 2;
+    expect(edge).toBeLessThanOrEqual(wall.z - wall.width / 2);
+    expect(car.x).toBeGreaterThan(x);
+  }
   expect(edge).toBeGreaterThan(wall.z - 0.05);
+  expect(car.speed).toBeGreaterThan(2);
+  expect(car.speed).toBeLessThan(3);
+  expect(car.slipAngle).toBeGreaterThan(0.15);
+  drive(car, 0, 0, 1);
   expect(car).toMatchObject({ speed: 0, slipAngle: 0 });
   drive(car, 1, 1, 0.5);
   expect(car.slipAngle).toBeGreaterThan(0.15);
