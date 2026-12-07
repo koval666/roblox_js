@@ -5,6 +5,7 @@ import { ambulance, syncVehicle, type Vehicle } from './vehicles';
 
 const forwardLimit = 16;
 const reverseLimit = 6;
+const slideSpeedFraction = 1 / 3;
 const acceleration = 6;
 const braking = 12;
 const coasting = 3;
@@ -169,7 +170,7 @@ export function advanceVehicle(
     if (hit && hit !== 'edge' && slideVehicle(car, next, distance, hit)) {
       // За первым препятствием может быть второе, например в тупике.
       hit = checkStep();
-      if (!hit) car.speed = slideSpeed(car.speed, acceleration, car.speed < 0 ? reverseLimit : forwardLimit, dt, 0.55);
+      if (!hit) car.speed = slideSpeed(car.speed, acceleration, car.speed < 0 ? reverseLimit : forwardLimit, dt, slideSpeedFraction);
     }
     if (hit) {
       car.speed = 0;

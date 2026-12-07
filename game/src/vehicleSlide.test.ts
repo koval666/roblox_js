@@ -26,7 +26,7 @@ test.each([
       const car = approach(obstacle, side, direction);
       const limit = Math.abs(car.speed);
       const pass = obstacle.depth < 40;
-      const ticks = pass ? Math.ceil(30 * 2 * (obstacle.depth + 6) / limit) : 60;
+      const ticks = pass ? Math.ceil(30 * 3.2 * (obstacle.depth + 6) / limit) : 60;
       const points = [];
       let slowest = limit;
       let travel = 0;
@@ -35,7 +35,7 @@ test.each([
         advanceVehicle(car, 0, direction, 1 / fps, [car.collider, obstacle], [], 1000);
         expect(separated(car.collider, obstacle) || separated(obstacle, car.collider)).toBe(true);
         const along = direction * ((car.x - x) * Math.sin(obstacle.yaw) + (car.z - z) * Math.cos(obstacle.yaw));
-        expect(along * fps).toBeGreaterThan(limit * 0.5);
+        expect(along * fps).toBeGreaterThan(limit * 0.3);
         expect(Math.hypot(car.x - x, car.z - z) * fps).toBeLessThanOrEqual(limit + 1e-8);
         travel += along;
         slowest = Math.min(slowest, direction * car.speed);
@@ -43,7 +43,7 @@ test.each([
       }
       expect(slowest).toBeLessThan(limit * 0.99);
       if (pass) expect(travel).toBeGreaterThan(obstacle.depth + car.model.depth + 0.1);
-      else expect(direction * car.speed / limit).toBeCloseTo(direction > 0 ? 0.67 : 0.56, 1);
+      else expect(direction * car.speed / limit).toBeCloseTo(direction > 0 ? 0.41 : 0.33, 1);
       return points;
     }
     const reference = route(120);
@@ -55,11 +55,17 @@ test.each([
 test.each([30, 60, 120])('можно отрулить после почти параллельного касания при %s кадрах/с', fps => {
   for (const side of [-1, 1]) for (const direction of [-1, 1]) {
     const car = approach(wall, side, direction, 0.025, 0.01);
-    for (let i = 0; i < fps; i++) {
+    const initialSpeed = Math.abs(car.speed);
+    // При движении назад скорость вдоль стены снижается до 2 м/с.
+    // Даём машине завершить манёвр и проверяем восстановление тяги.
+    let slowest = initialSpeed;
+    for (let i = 0; i < 1.5 * fps; i++) {
       advanceVehicle(car, i < fps / 3 ? 0 : -side, direction, 1 / fps, [wall], [], 1000);
       expect(separated(wall, car.collider)).toBe(true);
-      expect(direction * car.speed).toBeGreaterThan(4);
+      slowest = Math.min(slowest, direction * car.speed);
+      expect(direction * car.speed).toBeGreaterThan(initialSpeed * 0.3);
     }
+    expect(direction * car.speed).toBeGreaterThan(slowest);
     expect(-side * car.x).toBeGreaterThan(1.8);
   }
 });
