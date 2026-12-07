@@ -9,7 +9,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { GameMap, House, MapObject } from './map';
 import { garageParts, homePartitions } from './homes';
-import { houseCeiling, houseFloor, houseLevels, houseWalls, slopeRun, type WallBox } from './structures';
+import { houseCeiling, houseFloor, houseLevels, houseWalls, roofProfile, slopeRun, type WallBox } from './structures';
 
 type Road = Extract<MapObject, { type: 'road' }>;
 type Sidewalk = Extract<MapObject, { type: 'sidewalk' }>;
@@ -98,14 +98,13 @@ const glass = '#3D697E';
 const glint = '#639BB0';
 
 function buildRoof(draw: StreetGeometry, house: House, root: TransformNode, hip: boolean) {
-  const { id, width, height, depth, color } = house;
+  const { id, height, color } = house;
   const add = draw.detail(root);
   const ceiling = houseCeiling(house);
   const halfWidth = ceiling.width / 2;
   const halfDepth = ceiling.depth / 2;
-  const fascia = ceiling.height;
+  const { fascia, rise } = roofProfile(house);
   const base = height + fascia;
-  const rise = Math.min(hip ? 1.2 : 1.7, width * 0.3, depth * 0.32);
   const roofColor = hip ? '#35536A' : '#81494D';
   add(trim, 0, height + fascia / 2, 0, halfWidth * 2, fascia, halfDepth * 2);
 

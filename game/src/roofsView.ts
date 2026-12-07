@@ -1,5 +1,5 @@
 import type { Scene } from '@babylonjs/core/scene';
-import { pilotOffset, type Helicopter } from './helicopters';
+import { pilotOffset, skid, type Helicopter } from './helicopters';
 import { geometry } from './parkView';
 import { roofAccess } from './roofs';
 import { localBox, type WallBox } from './structures';
@@ -31,8 +31,8 @@ export function buildHelicopters(scene: Scene, helicopters: readonly Helicopter[
     const paint = h.color;
     const glass = '#284458';
     for (const side of [-1, 1]) {
-      body.tile(side * 0.89, 0, 0, 0.14, 0.13, 4.65, steel);
-      for (const z of [-1, 1]) body.tile(side * 0.89, 0.13, z, 0.14, 0.55, 0.14, steel);
+      body.tile(side * skid.offset, 0, 0, skid.width, 0.13, skid.length, steel);
+      for (const z of [-1, 1]) body.tile(side * skid.offset, 0.13, z, skid.width, 0.55, skid.width, steel);
       body.tile(side * 1.02, 1.26, -0.94, 0.08, 0.86, 1.32, glass);
       body.tile(side * 0.96, 0.78, 1.58, 0.1, 1.47, 0.13, paint);
     }

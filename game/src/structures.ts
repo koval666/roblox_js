@@ -29,12 +29,21 @@ export function houseFloor({ x, y, z, yaw, width, depth }: House): WallBox {
   return { x, y: y - 0.04, z, yaw, width, depth, height: 0.05, surface: 'flat' };
 }
 
-export function houseCeiling({ x, y, z, yaw, width, depth, height }: House): WallBox {
+export function roofProfile({ width, depth, height, roof }: House) {
+  const fascia = Math.min(0.15, height * 0.08);
+  const rise = Math.min(roof === 'hip' ? 1.2 : 1.7, width * 0.3, depth * 0.32);
+  return { fascia, rise };
+}
+
+export function houseCeiling(house: House): WallBox {
+  const { x, y, z, yaw, width, depth, height } = house;
+  const { fascia, rise } = roofProfile(house);
   const overhang = Math.min(0.32, width * 0.08, depth * 0.08);
   return {
     x, y: y + height, z, yaw,
     width: width + 2 * overhang, depth: depth + 2 * overhang,
-    height: Math.min(0.15, height * 0.08),
+    // Сверху полёт ограничивает конёк с покрытием или труба, а не потолок комнаты.
+    height: fascia + (house.roof === 'hip' ? rise * 1.35 + 0.065 : rise + 0.15),
   };
 }
 

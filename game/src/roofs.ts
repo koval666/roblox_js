@@ -23,7 +23,6 @@ export const roofAccess = [
 });
 
 export const roofWalls = roofAccess.map(({ ladder }) => ladder);
-export const roofSurfaces = roofAccess.map(({ roof }) => roof);
 
 export const ladders = roofAccess.flatMap(({ pad, foot, landing, ladder, side }) => [
   { kind: 'ladder' as const, id: pad.id + '-up', ...ladder, y: 1.2, collider: ladder,

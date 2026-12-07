@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { fly, recoverFlight, resetFlight } from './flight';
-import { createWorld, resetPlayer, step } from './game';
+import { createWorld, currentTarget, resetPlayer, step } from './game';
 import { enterHelicopter, leaveHelicopter, pilotSeat, syncHelicopter } from './helicopters';
 import { islandBounds } from './island';
 import { landingClear, roofAccess } from './roofs';
@@ -93,7 +93,7 @@ test('больница → полиция, инерция и зависание 
   expect(route(60)).toEqual(reference);
 });
 
-test('площадка занята, под полозьями обрыв, вода, лестница или крыша без спуска — только зависание', () => {
+test('площадка занята, под полозьями обрыв, вода, лестница или крутой скат — только зависание', () => {
   const { world, h, other } = pilot();
   const cases = [
     { x: other.x, z: other.z, top: other.y + other.collider.height },
@@ -101,12 +101,14 @@ test('площадка занята, под полозьями обрыв, во�
     { x: -176, z: 57, top: 0 },
     { x: 320, z: 20, top: 0 },
     { x: police.landing.x, z: police.landing.z, top: police.top },
-    { x: -25, z: 72, top: 7.4 },
+    { x: -143, z: 129, top: 9 },
+    { x: 43, z: 97, top: 2.25 },
+    { x: 67, z: 270.1, top: 0.14 },
   ];
   for (const { x, z, top } of cases) {
-    Object.assign(h, { x, z, y: 18, airborne: true });
+    Object.assign(h, { x, z, y: 24, airborne: true });
     syncHelicopter(h);
-    fly(world, 0, 0, -1, 4);
+    fly(world, 0, 0, -1, 5);
     expect(h.y).toBeGreaterThan(top);
     expect(h.verticalSpeed).toBe(0);
     expect(h.airborne).toBe(true);
@@ -117,17 +119,83 @@ test('площадка занята, под полозьями обрыв, во�
   }
 });
 
-test('на ровной суше можно сесть, выйти и взлететь повторно', () => {
+test('вертолёт останавливается над скатами жилого дома и не садится на скрытое перекрытие', () => {
   const { world, h } = pilot();
-  Object.assign(h, { x: 22, z: 55, y: 15, airborne: true });
-  syncHelicopter(h);
-  fly(world, 0, 0, -1, 3);
-  expect(h).toMatchObject({ airborne: false, y: 0 });
-  leaveHelicopter(world);
-  expect(world.piloting).toBeUndefined();
-  enterHelicopter(world, h);
-  fly(world, 0, 0, 1, 0.5);
-  expect(h.airborne).toBe(true);
+  for (const roof of ['gable', 'hip']) {
+    const house = world.map.objects.find(object => object.type === 'house' && object.roof === roof)!;
+    Object.assign(h, { x: house.x, z: house.z, y: 15, airborne: true });
+    syncHelicopter(h);
+    fly(world, 0, 0, -1, 3);
+    expect(h).toMatchObject({ airborne: true, verticalSpeed: 0 });
+    expect(h.y).toBeGreaterThan(house.height + 1.8);
+  }
+});
+
+test.each([
+  ['крыша школы без лестницы', -25, 72, 7.58, 0.63],
+  ['мост между перилами', 27, 97, 4.5, Math.PI / 2],
+  ['настил над водой', 67, 259.5, 0.14, 0],
+  ['узкий причал острова', -25, 319, 0.14, 0],
+  ['навес заправки', 86.5, -31.5, 4.1, Math.PI / 2],
+  ['плоская вершина', -143, 150, 18, 0],
+  ['суша', 22, 55, 0, 0],
+  ['площадка полиции', 0, 37, 7.38, 0],
+] as const)('%s — посадка, прогулка и повторный взлёт обоих вертолётов', (_, x, z, y, yaw) => {
+  const idle = { moveX: 0, moveZ: 0, look: 0, tilt: 0, interactions: 0 };
+  const use = { ...idle, interactions: 1 };
+  for (const index of [0, 1]) {
+    const world = createWorld('island');
+    const h = world.helicopters[index];
+    enterHelicopter(world, h);
+    Object.assign(h, { x, z, y: y + 8, yaw, airborne: true });
+    syncHelicopter(h);
+    fly(world, 0, 0, -1, 2);
+    expect(h).toMatchObject({ airborne: false, verticalSpeed: 0 });
+    expect(h.y).toBeCloseTo(y);
+    step(world, use, 1 / 60);
+    expect(world.piloting).toBeUndefined();
+    const p = world.player;
+    expect(landingClear(p, world.walls)).toBe(true);
+    const start = { ...p };
+    step(world, { ...idle, moveZ: 1 }, 0.15);
+    expect(Math.hypot(p.x - start.x, p.z - start.z)).toBeCloseTo(0.6);
+    expect(p).toMatchObject({ grounded: true, swimming: false, y: h.y });
+    step(world, { ...idle, moveZ: -1 }, 0.15);
+    world.yaw = Math.atan2(h.x - p.x, h.z - p.z);
+    expect(currentTarget(world)).toBe(h);
+    step(world, use, 1 / 60);
+    step(world, { ...idle, lift: 1 }, 0.5);
+    expect(world.piloting).toBe(h);
+    expect(h.y).toBeGreaterThan(y);
+    expect(h.airborne).toBe(true);
+  }
+});
+
+test('для посадки нужны сплошная опора, свободный выход и место для винта', () => {
+  const { world, h } = pilot();
+  const at = { x: 22, y: 0, z: 55, yaw: 0 };
+  const box = localBox(at);
+  const deck = { ...box(0, 5, 0, 9, 0.2, 9), surface: 'flat' as const };
+  for (const parts of [
+    [box(0, 0, 0, 9, 5.2, 9)],
+    [{ ...deck, depth: 4.4, z: 52.7 }, { ...deck, depth: 4.4, z: 57.3 }],
+    [{ ...deck, z: 57.2 }],
+    [{ ...deck, width: 2.4, depth: 5 }],
+    [deck, box(4, 5.2, 0, 0.2, 3, 0.2)],
+  ]) {
+    const surfaces = parts.filter(part => part.surface);
+    world.walls.push(...parts);
+    world.surfaces.push(...surfaces);
+    Object.assign(h, at, { y: 14, airborne: true });
+    syncHelicopter(h);
+    fly(world, 0, 0, -1, 3);
+    expect(h).toMatchObject({ airborne: true, verticalSpeed: 0 });
+    expect(h.y).toBeGreaterThan(5.2);
+    leaveHelicopter(world);
+    expect(world.piloting).toBe(h);
+    world.walls.splice(-parts.length);
+    if (surfaces.length) world.surfaces.splice(-surfaces.length);
+  }
 });
 
 test('тонкие стена и потолок останавливают полёт, можно отлететь назад', () => {

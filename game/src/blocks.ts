@@ -39,10 +39,10 @@ function building(id: string, label: string, color: string, x: number, z: number
   const thickness = 0.24;
   const sideX = (width - thickness) / 2;
   const faceZ = (depth - thickness) / 2;
-  const walls = [
+  const walls: WallBox[] = [
     box(-sideX, 0, 0, thickness, height, depth - 2 * thickness),
     box(sideX, 0, 0, thickness, height, depth - 2 * thickness),
-    box(0, height, 0, width + 0.28, 0.18, depth + 0.28),
+    { ...box(0, height, 0, width + 0.28, 0.18, depth + 0.28), surface: 'flat' },
   ];
   function face(openings: readonly Door[], side: -1 | 1): Entrance[] {
     const point = (offset: number, distance: number): Pose => {
@@ -213,7 +213,7 @@ export function shelterParts(shelter: Shelter): WallBox[] {
   const { width, depth, height } = shelter;
   const box = localBox(shelter);
   return [
-    box(0, height - 0.28, 0, width, 0.28, depth),
+    { ...box(0, height - 0.28, 0, width, 0.28, depth), surface: 'flat' },
     ...[-1, 1].map(side => box(side * (width / 2 - 0.24), 0, depth / 2 - 0.23, 0.23, height, 0.23)),
   ];
 }

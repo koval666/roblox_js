@@ -1,11 +1,9 @@
 import { createChaseCamera } from './chaseCamera';
-import { supportHeight } from './collision';
 import type { World } from './game';
-import { availableExit, pilotSeat, syncHelicopter, type Helicopter } from './helicopters';
+import { availableExit, pilotSeat, skid, supported, syncHelicopter, type Helicopter } from './helicopters';
 import { islandBounds } from './island';
-import { landingClear, roofAccess, roofSurfaces } from './roofs';
-import { localBox, slopeRun, type WallBox } from './structures';
-import { canDriveOnIsland } from './swim';
+import { landingClear, roofAccess } from './roofs';
+import { slopeRun, type WallBox } from './structures';
 import { separated } from './vehicleMotion';
 
 const speedLimit = 20;
@@ -13,6 +11,7 @@ const climbRate = 7;
 const turnRate = Math.PI / 2;
 const rotorRadius = 4.55; // С запасом на хвостовое оперение.
 const rotorHeight = 3.05;
+const tailClearance = 1.45;
 
 function nearby(world: World, h: Helicopter, seconds: number) {
   const reach = rotorRadius + speedLimit * seconds;
@@ -49,32 +48,27 @@ function limits(world: World, h: Helicopter, body: WallBox, walls: readonly Wall
     const underBody = !separated(body, wall) && !separated(wall, body);
     let top = wall.y + wall.height;
     if (wall.surface === 'ramp' || wall.surface === 'slope') {
-      // Учитываем верхнюю точку ската под проекцией корпуса.
+      // Край винта или хвост может задеть скат раньше корпуса.
       const c = Math.abs(Math.cos(body.yaw - wall.yaw));
       const s = Math.abs(Math.sin(body.yaw - wall.yaw));
       const rx = (c * body.width + s * body.depth) / 2;
       const rz = (s * body.width + c * body.depth) / 2;
-      const ratio = wall.surface === 'ramp' ? 0.5 + (z + rz) / wall.depth
-        : Math.min(rx - x, rz - edge) / slopeRun(wall);
-      top = wall.y + wall.height * Math.max(0, Math.min(1, ratio));
+      const heightAt = (width: number, depth: number) => {
+        const ratio = wall.surface === 'ramp' ? 0.5 + (z + depth) / wall.depth
+          : Math.min(width - x, depth - edge) / slopeRun(wall);
+        return wall.y + wall.height * Math.max(0, Math.min(1, ratio));
+      };
+      const outer = heightAt(rotorRadius, rotorRadius);
+      top = underBody ? Math.max(heightAt(rx, rz), outer - tailClearance) : outer;
     }
     if (wall.y >= body.y + rotorHeight) ceiling = Math.min(ceiling, wall.y - rotorHeight);
-    else floor = Math.max(floor, top - (underBody ? 0 : 1.45));
+    else floor = Math.max(floor, top - (underBody ? 0 : tailClearance));
   }
   if (body.y >= floor && body.y <= ceiling) return { floor, ceiling };
 }
 
 function canLand(world: World, h: Helicopter, body: WallBox, walls: readonly WallBox[]) {
-  // Разрешены суша и только те крыши, с которых можно спуститься по лестнице.
-  const roof = roofAccess.find(access => access.top === body.y);
-  if (!roof && (body.y > 0.2 || !canDriveOnIsland(body))) return false;
-  const box = localBox(body);
-  for (const x of [-body.width / 2, body.width / 2]) {
-    for (const z of [-body.depth / 2, body.depth / 2]) {
-      const point = box(x, 0, z, 0, 0, 0);
-      if (supportHeight(point, roof ? roofSurfaces : world.surfaces) !== body.y) return false;
-    }
-  }
+  if (!supported({ ...body, width: 2 * skid.offset + skid.width, depth: skid.length }, walls)) return false;
   if (roofAccess.some(({ landing, foot }) => !landingClear(landing, [body]) || !landingClear(foot, [body]))) return false;
   return !!availableExit(world, { ...h, ...body }, walls);
 }

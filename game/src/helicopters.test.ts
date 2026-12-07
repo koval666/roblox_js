@@ -38,7 +38,7 @@ for (const { pad, foot, side } of roofAccess.filter(({ pad }) => pad.id !== 'tow
   });
 }
 
-test('после перелёта на крышу полиции перемещаются препятствие, кресло и оба выхода', () => {
+test('после перелёта на крышу полиции перемещаются препятствие, кресло и все выходы', () => {
   const world = createWorld('island');
   const [h] = world.helicopters;
   const { pad, top } = roofAccess.find(({ pad }) => pad.id === 'town-police-pad')!;
@@ -49,15 +49,15 @@ test('после перелёта на крышу полиции перемещ�
   expect(landingClear(h, world.walls)).toBe(false);
   enterHelicopter(world, h);
   expect(world.player).toMatchObject(pilotSeat(h));
-  const [left, right] = helicopterExits(h);
-  const blocks = [left, right].map(at => ({ ...at, width: 0.4, depth: 0.4, height: 2 }));
+  const exits = helicopterExits(h);
+  const blocks = exits.map(at => ({ ...at, width: 0.4, depth: 0.4, height: 2 }));
   world.walls.push(...blocks);
   leaveHelicopter(world);
   expect(world.piloting).toBe(h);
   expect(world.exitBlocked).toBe(true);
   world.walls.pop();
   leaveHelicopter(world);
-  expect(world.player).toMatchObject(right);
+  expect(world.player).toMatchObject(exits.at(-1)!);
   expect(world.exitBlocked).toBe(false);
 });
 
