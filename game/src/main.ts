@@ -11,17 +11,31 @@ import { bindMetroPanel } from './metroPanel';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const startup = document.querySelector<HTMLElement>('#startup')!;
+const progress = startup.querySelector('progress')!;
+const startupLabel = startup.querySelector('span')!;
+
+function loading(completed: number, label: string) {
+  progress.value = completed;
+  startupLabel.textContent = label;
+  // Даём браузеру отрисовать этап до следующей синхронной части запуска.
+  return new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+}
+
+await loading(1, 'Запускаем движок…');
 bindFullscreen(document.querySelector<HTMLButtonElement>('#fullscreen')!, document.querySelector<HTMLElement>('#screen-hint')!);
 if (!Engine.isSupported()) {
   startup.textContent = 'Не удалось включить WebGL. Проверьте аппаратное ускорение или откройте игру в другом браузере.';
   throw new Error('WebGL unavailable');
 }
 const engine = new Engine(canvas, true);
+await loading(2, 'Готовим карту…');
 const world = createWorld(new URLSearchParams(location.search).has('street') ? 'street' : 'island');
+await loading(3, 'Создаём модели…');
 performance.mark('models-start');
 const view = createView(engine, world);
 performance.mark('models-ready');
 performance.measure('models', 'models-start', 'models-ready');
+await loading(4, 'Рисуем первый кадр…');
 
 const input = createInput();
 const stick = document.querySelector<HTMLElement>('#stick')!;
@@ -96,6 +110,7 @@ document.addEventListener('visibilitychange', () => {
 const resize = new ResizeObserver(() => engine.resize());
 resize.observe(canvas);
 view.scene.onAfterRenderObservable.addOnce(() => {
+  progress.value = progress.max;
   startup.remove();
   performance.mark('playable');
 });

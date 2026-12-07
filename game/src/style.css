@@ -10,11 +10,19 @@ body {
   inset: 0;
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 14px;
   padding: 2rem;
   color: #14365b;
   font-weight: 600;
   text-align: center;
   background: #bce9ff;
+}
+
+#startup progress {
+  width: min(18rem, 75vw);
+  height: 16px;
+  accent-color: #145c9e;
 }
 
 #game {

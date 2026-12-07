@@ -60,6 +60,17 @@
         <button value="reset">Вернуться к началу</button>
       </form>
     </dialog>
-    <div id="startup" role="status">Загружаем улицу…</div>
+    <div id="startup" role="status">
+      <span id="startup-label">Загружаем игру…</span>
+      <progress aria-labelledby="startup-label" max="5"></progress>
+    </div>
+    <script>
+      window.addEventListener('error', event => {
+        const startup = document.getElementById('startup');
+        if (startup?.querySelector('progress') && (event.target instanceof HTMLScriptElement || event instanceof ErrorEvent)) {
+          startup.textContent = 'Не удалось запустить игру. Обновите страницу.';
+        }
+      }, true);
+    </script>
   </body>
 </html>
