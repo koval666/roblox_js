@@ -25,6 +25,20 @@ body {
   accent-color: #145c9e;
 }
 
+#shadow-test {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  padding: max(18px, env(safe-area-inset-top)) 16px;
+  background: linear-gradient(#0c2137ed, #0c2137aa 120px, transparent 60%);
+  color: white;
+  text-align: center;
+  line-height: 1.5;
+}
+
+#shadow-test a { color: white; }
+body:has(#shadow-test) > :is(button, #stick) { display: none; }
+
 #game {
   display: block;
   width: 100%;

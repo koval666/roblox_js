@@ -6,6 +6,9 @@ import { buildContactShadow } from './contactShadow';
 import type { Pose } from './map';
 import type { WallBox } from './structures';
 
+// Только для сравнения двух проездов в режиме ?shadow-test.
+export const withoutTransportShadows = new WeakSet<Scene>();
+
 export function buildTransportShadow(
   scene: Scene, id: string, { width, depth }: WallBox, surfaces: readonly WallBox[],
 ) {
@@ -17,6 +20,7 @@ export function buildTransportShadow(
   const center = { x: Infinity, y: Infinity, z: Infinity };
   let lastY = Infinity;
   return (pose: Pose) => {
+    if (withoutTransportShadows.has(scene)) return shade.hide();
     // У стоящей техники и при вращении на месте опора не меняется.
     if (center.x !== pose.x || center.z !== pose.z || lastY !== pose.y) {
       center.x = pose.x;

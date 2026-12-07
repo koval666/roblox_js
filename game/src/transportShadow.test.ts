@@ -11,8 +11,15 @@ import { overpasses } from './junctions';
 import { advanceRide, depart, stations, usePassage } from './metro';
 import { startRest } from './rest';
 import { roofAccess } from './roofs';
+import { frameStats } from './shadowTest';
+import { withoutTransportShadows } from './transportShadow';
 import { syncVehicle } from './vehicles';
 import { createView } from './view';
+
+test('сравнение теней считает медиану и p95 по времени кадров', () => {
+  const samples = Array.from({ length: 20 }, (_, i) => 20 - i);
+  expect(frameStats(samples)).toBe('медиана 10.5 мс, p95 19.0 мс (20 кадров)');
+});
 
 function hit(mesh: AbstractMesh, x: number, y: number, z: number) {
   mesh.computeWorldMatrix(true);
@@ -39,6 +46,12 @@ test('габариты и поворот всех трёх теней, прое�
     }
     const [car] = world.vehicles;
     const shade = scene.getMeshByName(car.id + '-shade')!;
+    withoutTransportShadows.add(scene);
+    sync();
+    expect(shade.isEnabled()).toBe(false);
+    withoutTransportShadows.delete(scene);
+    sync();
+    expect(shade.isEnabled()).toBe(true);
     const { x, z } = overpasses[0];
     for (const y of [0, 4.5]) {
       Object.assign(car, { x, y, z });

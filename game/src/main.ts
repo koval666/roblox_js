@@ -114,7 +114,10 @@ view.scene.onAfterRenderObservable.addOnce(() => {
   startup.remove();
   performance.mark('playable');
 });
-engine.runRenderLoop(() => {
+if (world.location === 'island' && new URLSearchParams(location.search).has('shadow-test')) {
+  const { compareShadows } = await import('./shadowTest');
+  compareShadows(engine, world, view);
+} else engine.runRenderLoop(() => {
   if (document.hidden || menu.open) return;
   const seconds = loop.frame(performance.now());
   const target = currentTarget(world);
