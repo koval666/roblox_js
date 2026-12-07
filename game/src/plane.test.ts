@@ -2,9 +2,11 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { expect, test } from 'vitest';
 import { blockBuildings } from './blocks';
 import { segmentFraction, walk } from './collision';
+import { enterCar } from './driving';
 import { createWorld, currentTarget, step } from './game';
 import { boardingDoor, boardingFoot, cabinFloor, galleyCart, planeBox, planeSeats } from './plane';
 import { localBox } from './structures';
+import { syncVehicle } from './vehicles';
 import { createView } from './view';
 
 test('у передней стенки салона герой не закрывает обзор и снова виден на перроне', () => {
@@ -104,4 +106,28 @@ test('из терминала можно пройти через выход на
   for (const to of [...apron].reverse()) go(to, 'по трапу и перрону обратно');
   for (const to of [...checkpoint].reverse()) go(to, 'назад через зал посадки и досмотр');
   go(departures.approach, 'обратно на улицу');
+});
+
+test('с перрона фургон целиком заезжает в ангар и сдаёт обратно на перрон', () => {
+  const world = createWorld('island');
+  const hangar = blockBuildings.find(building => building.id === 'airport-hangar')!;
+  const [bay] = hangar.entrances;
+  const van = world.vehicles.find(vehicle => vehicle.id === 'van-west')!;
+  const drive = { ...zeroInput, interactions: 0, moveZ: 1 };
+  const reverse = { ...drive, moveZ: -1 };
+
+  Object.assign(van, localBox(bay.at)(0, 0, -3, 0, 0, 0));
+  syncVehicle(van);
+  enterCar(world, van);
+  step(world, drive, 1.5);
+  step(world, reverse, 0.75);
+  expect(van.speed).toBeCloseTo(0);
+  expect(van.x - van.model.depth / 2).toBeGreaterThan(bay.at.x);
+
+  step(world, reverse, 2.5);
+  step(world, drive, 0.5);
+  expect(van.speed).toBeCloseTo(0);
+  expect(van.x + van.model.depth / 2).toBeLessThan(bay.at.x);
+  expect(van.z).toBeCloseTo(bay.at.z);
+  expect(world.resets).toBe(0);
 });

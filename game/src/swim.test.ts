@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { enterCar } from './driving';
 import { createWorld, currentTarget, resetPlayer, step, type World } from './game';
 import { islandPoint, islandSurface, isletHome } from './island';
-import { isletPier } from './outdoors';
+import { isletPier, pier } from './outdoors';
 import { roadNodes } from './roads';
 import { canDriveOnIsland } from './swim';
 import { syncVehicle } from './vehicles';
@@ -26,7 +26,8 @@ function goTo(world: World, target: ReturnType<typeof islandPoint>) {
     const state = `${islandSurface(player)}:${player.swimming}`;
     if (state !== transitions.at(-1)) transitions.push(state);
   }
-  expect(Math.hypot(target.x - player.x, target.z - player.z)).toBeLessThan(0.07);
+  expect(Math.hypot(target.x - player.x, target.z - player.z), `путь к (${target.x}, ${target.z})`)
+    .toBeLessThan(0.07);
   return transitions;
 }
 
@@ -43,21 +44,50 @@ test('от дороги к пирсу можно переплыть пролив
   expect(world.resets).toBe(0);
 });
 
-test('из пролива можно выйти на островной пирс, зайти в дом и вернуться в воду', () => {
+test('с основного пирса можно доплыть до островного дома, зайти в комнаты и вернуться', () => {
   const world = createWorld('island');
-  const { x, z } = isletPier;
-  const water = { x, z: z - isletPier.depth / 2 - 2 };
-  Object.assign(world.player, water);
-  step(world, idle, dt);
-  expect(world.player.swimming).toBe(true);
-  goTo(world, { x, z });
+  const shore = roadNodes['shore-pier'];
+  const pierEnd = { x: pier.x, z: pier.z + pier.depth / 2 };
+  const pierTip = { ...pierEnd, z: pierEnd.z - 1 };
+  const mainlandWater = { ...pierEnd, z: pierEnd.z + 2 };
+  const isletWater = { x: isletPier.x, z: isletPier.z - isletPier.depth / 2 - 2 };
+  const entrance = { x: isletHome.x, z: isletHome.z - 6 };
+  Object.assign(world.player, shore);
+  expect(goTo(world, pierTip)).toEqual(['mainland:false', 'sea:false']);
+  expect(world.player).toMatchObject({ swimming: false, y: pier.height });
+  expect(goTo(world, mainlandWater)).toEqual(['sea:false', 'sea:true']);
+  expect(goTo(world, isletWater)).toEqual(['sea:true']);
+  expect(goTo(world, isletPier)).toEqual(['sea:true', 'sea:false']);
   expect(world.player).toMatchObject({ swimming: false, y: isletPier.height });
-  goTo(world, { x, z: isletHome.z - 6 });
-  expect(currentTarget(world)?.id).toBe(isletHome.id);
-  step(world, { ...idle, interactions: 1 }, 0.5);
+  expect(goTo(world, entrance)).toEqual(['sea:false', 'islet:false']);
+  const door = currentTarget(world);
+  expect(door).toMatchObject({ id: isletHome.id, kind: 'door', isOpen: false });
+  const action = { ...idle, interactions: 1 };
+  step(world, action, 0.5);
+  expect(door).toMatchObject({ isOpen: true, progress: 1 });
+
   goTo(world, isletHome);
-  goTo(world, water);
-  expect(world.player.swimming).toBe(true);
+  goTo(world, { x: isletHome.x - 3, z: isletHome.z });
+  goTo(world, isletHome);
+  const { tables: [{ items: [book] }] } = world.furnished.find(home => home.house.id === isletHome.id)!;
+  const aisle = { x: isletHome.x + 3.07, z: isletHome.z };
+  goTo(world, aisle);
+  goTo(world, { x: aisle.x, z: isletHome.z + 1.02 });
+  world.yaw = Math.atan2(book.x - world.player.x, book.z - world.player.z);
+  expect(currentTarget(world)).toBe(book);
+  step(world, action, dt);
+  expect(world.player.held).toBe(book);
+  step(world, action, dt);
+  expect(world.player.held).toBeUndefined();
+
+  goTo(world, aisle);
+  goTo(world, isletHome);
+  goTo(world, entrance);
+  expect(goTo(world, isletPier)).toEqual(['islet:false', 'sea:false']);
+  expect(goTo(world, isletWater)).toEqual(['sea:false', 'sea:true']);
+  expect(goTo(world, mainlandWater)).toEqual(['sea:true']);
+  expect(goTo(world, pierTip)).toEqual(['sea:true', 'sea:false']);
+  expect(goTo(world, shore)).toEqual(['sea:false', 'mainland:false']);
   expect(world.resets).toBe(0);
 });
 
