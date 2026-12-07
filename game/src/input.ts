@@ -15,15 +15,16 @@ export function createInput() {
     held.add(code);
   }
 
-  function consume(driving = false): Actions {
+  function consume(driving = false, piloting = false): Actions {
     const down = (key: string, arrow: string, control: string) => Number(held.has(key) || held.has(arrow) || held.has(control));
     const x = stickX + down('KeyD', 'ArrowRight', 'right') - down('KeyA', 'ArrowLeft', 'left');
     const z = stickZ + down('KeyW', 'ArrowUp', 'gas') - down('KeyS', 'ArrowDown', 'reverse');
     const length = driving ? 1 : Math.max(1, Math.hypot(x, z));
     const actions = {
       moveX: x / length, moveZ: z / length, look, tilt, interactions,
-      jump: !driving && jump,
-      run: !driving && (held.has('ShiftLeft') || held.has('ShiftRight') || held.has('run')),
+      jump: !driving && !piloting && jump,
+      run: !driving && !piloting && (held.has('ShiftLeft') || held.has('ShiftRight') || held.has('run')),
+      lift: piloting ? down('Space', 'KeyR', 'climb') - down('KeyQ', 'KeyF', 'descend') : 0,
       handbrake: driving && (held.has('Space') || held.has('handbrake')),
     };
     jump = false;

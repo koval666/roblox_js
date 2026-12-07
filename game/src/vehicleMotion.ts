@@ -51,7 +51,7 @@ function crestSpeed(car: Vehicle, heading: number, surfaces: readonly WallBox[])
 }
 
 // Проекции прямоугольников должны перекрываться на обеих осях каждого из них.
-function separated(a: WallBox, b: WallBox) {
+export function separated(a: WallBox, b: WallBox) {
   const x = b.x - a.x;
   const z = b.z - a.z;
   const cos = Math.cos(a.yaw);

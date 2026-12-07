@@ -5,6 +5,7 @@ import { bindInput, createInput } from './input';
 import { createLoop } from './loop';
 import { createView } from './view';
 import { recoverCar } from './driving';
+import { recoverFlight } from './flight';
 import { depart, stations } from './metro';
 import { bindMetroPanel } from './metroPanel';
 
@@ -25,6 +26,8 @@ performance.measure('models', 'models-start', 'models-ready');
 const input = createInput();
 const stick = document.querySelector<HTMLElement>('#stick')!;
 const drive = document.querySelector<HTMLElement>('#drive')!;
+const flight = document.querySelector<HTMLElement>('#flight')!;
+const altitude = flight.querySelector('output')!;
 const speed = drive.querySelector('output')!;
 const recover = document.querySelector<HTMLButtonElement>('[value="recover"]')!;
 const controls = Array.from(document.querySelectorAll<HTMLElement>('[data-drive], [data-hold]'));
@@ -33,14 +36,18 @@ const loop = createLoop((seconds) => {
   const car = world.driving;
   const rest = world.player.rest;
   const resets = world.resets;
-  const actions = input.consume(!!car);
+  const pilot = world.piloting;
+  const actions = input.consume(!!car, !!pilot);
   if (rest) actions.run = false;
   step(world, actions, seconds);
-  if (car !== world.driving || rest !== world.player.rest || resets !== world.resets) {
+  if (car !== world.driving || pilot !== world.piloting || rest !== world.player.rest || resets !== world.resets) {
     resetControls();
   }
-  if (car !== world.driving) {
-    drive.hidden = recover.hidden = !world.driving;
+  if (car !== world.driving || pilot !== world.piloting) {
+    drive.hidden = !world.driving;
+    flight.hidden = !world.piloting;
+    recover.hidden = !world.driving && !world.piloting;
+    recover.textContent = world.piloting ? 'Вернуть вертолёт на площадку' : 'Вернуть машину на дорогу';
     stick.hidden = !!world.driving;
   }
 });
@@ -67,7 +74,8 @@ document.querySelector('#menu')!.addEventListener('click', () => {
   menu.showModal();
 });
 menu.addEventListener('close', () => {
-  if (menu.returnValue === 'recover' && !recoverCar(world)) {
+  if (menu.returnValue === 'recover' && !(world.piloting ? recoverFlight(world) : recoverCar(world))) {
+    notice.textContent = world.piloting ? 'Нет свободной площадки для вертолёта.' : 'Нет свободного места для машины. Можно вернуться пешком к началу улицы.';
     notice.hidden = false;
     menu.returnValue = '';
     menu.showModal();
@@ -75,7 +83,7 @@ menu.addEventListener('close', () => {
   }
   if (menu.returnValue === 'reset') {
     resetPlayer(world);
-    drive.hidden = recover.hidden = true;
+    drive.hidden = flight.hidden = recover.hidden = true;
     stick.hidden = false;
   }
   resetInput();
@@ -98,9 +106,14 @@ engine.runRenderLoop(() => {
   const { station, ride, arrived } = world.metro;
   syncMetro(world.player.rest ? (ride?.from ?? station)?.name : undefined,
     stations, ride?.to.name, ride?.progress ?? 0, !!arrived);
-  const hideFootControls = !!(world.driving || world.player.rest || world.player.swimming);
+  const hideFootControls = !!(world.driving || world.piloting || world.player.rest || world.player.swimming);
   if (jump.hidden !== hideFootControls) jump.hidden = run.hidden = hideFootControls;
   view.sync(target, seconds);
+  if (world.piloting) {
+    const hint = matchMedia('(any-pointer: coarse)').matches ? '' : ' · Пробел ↑  Q ↓';
+    const value = Math.round(world.piloting.y) + ' м' + hint;
+    if (altitude.value !== value) altitude.value = value;
+  }
   if (world.driving) {
     const value = Math.round(world.driving.speed * 3.6) + ' км/ч';
     if (speed.value !== value) speed.value = value;

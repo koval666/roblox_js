@@ -27,6 +27,8 @@ import { createVehicles, type Vehicle } from './vehicles';
 import { walkingObstacles } from './carSteps';
 import { drive, enterCar, leaveCar } from './driving';
 import { createCarCamera, followCar } from './carCamera';
+import { createHelicopters, enterHelicopter, helicopterTarget, leaveHelicopter, type Helicopter } from './helicopters';
+import { fly, resetFlight } from './flight';
 import { parkVehicle } from './vehicleMotion';
 import { walkAndSwim, walkSpeed } from './swim';
 import { houseCeiling, houseFloor, houseLevels, houseWalls, localBox, type WallBox } from './structures';
@@ -54,6 +56,8 @@ export function createWorld(location: 'street' | 'island' = 'street') {
   const doors = houses.map(createDoor);
   if (island) doors.push(...createPublicDoors(), createPlaneDoor(), ...createPrisonDoors());
   const vehicles = createVehicles();
+  const helicopters = island ? createHelicopters() : [];
+  walls.push(...helicopters.map(h => h.collider));
   if (island) {
     vehicles.forEach((car, i) => {
       const parking = { x: 22.8, y: 0.01, z: 1 + i * 7, yaw: 0 };
@@ -93,10 +97,11 @@ export function createWorld(location: 'street' | 'island' = 'street') {
     switches,
     places, tables, cabinets, vehicles, furnished, publicFurnished,
     driving: undefined as Vehicle | undefined,
+    helicopters, piloting: undefined as Helicopter | undefined,
     carCamera: createCarCamera(),
     exitBlocked: false,
     metro: {} as MetroState,
-    targets: [...doors, ...switches, ...places, ...fixedSeats, ...vehicles, ...(island ? ladders : []),
+    targets: [...doors, ...switches, ...places, ...fixedSeats, ...vehicles, ...helicopters.map(helicopterTarget), ...(island ? ladders : []),
       ...(island ? stations.map(station => station.down) : []),
       ...tables.flatMap(t => t.items), ...cabinets.flatMap(c => c.targets)],
     walls,
@@ -136,6 +141,7 @@ export function resetPlayer(world: World) {
   world.metro = {};
   if (world.driving) parkVehicle(world.driving, world.surfaces);
   world.driving = undefined;
+  resetFlight(world);
   world.exitBlocked = false;
   Object.assign(world.player, safeSpawn(world), {
     walkDistance: 0, verticalSpeed: 0, grounded: true, swimming: false, rest: undefined, held: undefined,
@@ -151,6 +157,7 @@ function outside(world: World) {
 }
 
 export function currentTarget(world: World) {
+  if (world.piloting) return world.piloting;
   if (world.driving) return world.driving;
   if (world.metro.ride) return;
   if (world.player.rest) return world.player.rest;
@@ -164,8 +171,8 @@ export function currentTarget(world: World) {
   const target = findInteraction({ ...world.player, yaw: world.yaw }, world.targets, world.walls);
   if ((!world.player.grounded || world.player.swimming)
     && (target?.kind === 'vehicle' || target?.kind === 'chair' || target?.kind === 'bed'
-      || target?.kind === 'ladder' || target?.kind === 'metro')) return;
-  return target;
+      || target?.kind === 'ladder' || target?.kind === 'metro' || target?.kind === 'helicopter')) return;
+  return target?.kind === 'helicopter' ? target.helicopter : target;
 }
 
 export function actionLabel(target: NonNullable<ReturnType<typeof currentTarget>>, world: World) {
@@ -179,6 +186,10 @@ export function actionLabel(target: NonNullable<ReturnType<typeof currentTarget>
       if (!landingClear(target.destination, world.walls)) return 'Выход перекрыт';
       return target.destination.y ? 'На крышу' : 'Спуститься';
     case 'door': return target.isOpen ? 'Закрыть дверь' : 'Открыть дверь';
+    case 'helicopter':
+      if (!world.piloting) return 'За штурвал';
+      if (target.airborne) return 'Сначала приземлитесь';
+      return world.exitBlocked ? 'Выход перекрыт' : 'Выйти';
     case 'vehicle':
       if (!world.driving) return 'За руль';
       if (target.airborne || Math.abs(target.speed) > 0.01) return 'Сначала остановитесь';
@@ -205,6 +216,7 @@ export interface Actions {
   interactions: number;
   jump?: boolean;
   run?: boolean;
+  lift?: number;
   handbrake?: boolean;
 }
 
@@ -225,6 +237,10 @@ export function step(world: World, actions: Actions, seconds: number) {
           Object.assign(player, target.destination, { walkDistance: 0, verticalSpeed: 0 });
           world.yaw = target.destination.yaw;
         }
+        return;
+      case 'helicopter':
+        if (world.piloting) leaveHelicopter(world);
+        else enterHelicopter(world, target);
         return;
       case 'vehicle':
         if (world.driving) leaveCar(world);
@@ -259,6 +275,10 @@ export function step(world: World, actions: Actions, seconds: number) {
   if (world.driving !== previousCar) return;
   // На нижнем пределе камера остаётся над землёй, на верхнем виден горизонтальный курс.
   world.pitch = Math.max(-0.08, Math.min(1.25, world.pitch + actions.tilt));
+  if (world.piloting) {
+    fly(world, actions.moveX, actions.moveZ, actions.lift ?? 0, seconds);
+    return;
+  }
   if (world.driving) {
     drive(world, actions.moveX, actions.moveZ, seconds, actions.handbrake);
     followCar(world, actions.look !== 0 || actions.tilt !== 0, seconds);

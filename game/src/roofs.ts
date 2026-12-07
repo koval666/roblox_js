@@ -19,14 +19,11 @@ export const roofAccess = [
   const foot = { x, y: 0, z: z + side * 1.7, yaw };
   const landing = { x, y: top, z: z - side * 1.4, yaw: yaw + Math.PI };
   const ladder = { x, y: 0, z: z + side * 0.42, yaw, width: 1.28, height: top, depth: 0.22 };
-  const helicopter = id === 'town-police' ? undefined : {
-    x: pad.x, y: top, z: pad.z, yaw: 0, width: 4.8, height: 2.48, depth: 2.15,
-  };
-  return { pad, side, top, ladder, foot, landing, helicopter };
+  return { pad, side, top, roof, ladder, foot, landing };
 });
 
-export const roofWalls = roofAccess.flatMap(({ ladder, helicopter }) =>
-  helicopter ? [ladder, helicopter] : [ladder]);
+export const roofWalls = roofAccess.map(({ ladder }) => ladder);
+export const roofSurfaces = roofAccess.map(({ roof }) => roof);
 
 export const ladders = roofAccess.flatMap(({ pad, foot, landing, ladder, side }) => [
   { kind: 'ladder' as const, id: pad.id + '-up', ...ladder, y: 1.2, collider: ladder,

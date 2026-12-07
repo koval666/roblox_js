@@ -158,6 +158,22 @@ test('прыжок срабатывает один раз и не мешает �
   expect(input.consume().jump).toBe(false);
 });
 
+test('в кабине удержание пробела поднимает вертолёт без прыжка, потеря фокуса отменяет команды', () => {
+  const { input } = setup();
+  input.press('Space');
+  input.press('KeyA');
+  input.press('ShiftLeft');
+  expect(input.consume(false, true)).toMatchObject({ lift: 1, moveX: -1, jump: false, run: false, handbrake: false });
+  expect(input.consume(false, true).lift).toBe(1);
+  input.press('KeyQ');
+  expect(input.consume(false, true).lift).toBe(0);
+  input.release('Space');
+  expect(input.consume(false, true).lift).toBe(-1);
+  window.dispatchEvent(new Event('blur'));
+  expect(input.consume(false, true)).toMatchObject({ moveX: 0, lift: 0 });
+  expect(input.consume()).toMatchObject({ jump: false, run: false });
+});
+
 test('нажатие кнопки действия и клавиши E попадают в одну очередь и не меняют обзор', () => {
   const input = createInput();
   input.interact();

@@ -171,7 +171,7 @@ button[value="resume"] { background: #167257; }
   }
 }
 
-#drive output {
+#drive output, #flight output {
   position: fixed;
   top: calc(env(safe-area-inset-top) + 16px);
   left: 50%;
@@ -184,17 +184,20 @@ button[value="resume"] { background: #167257; }
   font-variant-numeric: tabular-nums;
 }
 
-.steering, .pedals { display: none; }
+.steering, .pedals, .altitude { display: none; }
 #stick[hidden] { display: none; }
 @media (any-pointer: coarse) {
-  .steering, .pedals {
+  .steering, .pedals, .altitude {
     position: fixed;
     display: flex;
     gap: 8px;
     bottom: calc(env(safe-area-inset-bottom) + 20px);
   }
   .steering { left: calc(env(safe-area-inset-left) + 16px); }
-  .pedals { right: calc(env(safe-area-inset-right) + 16px); }
+  .pedals, .altitude { right: calc(env(safe-area-inset-right) + 16px); }
+  .altitude { flex-direction: column; }
+  .altitude button { width: 86px; height: 54px; touch-action: none; }
+  .altitude button:active { background: #147354ed; }
   [data-drive] {
     width: clamp(50px, 15vmin, 78px);
     height: clamp(60px, 17vmin, 85px);
@@ -213,7 +216,7 @@ button[value="resume"] { background: #167257; }
     font-size: 16px;
   }
   [data-drive]:active { background: #1e588d; }
-  #drive:not([hidden]) ~ #action {
+  #drive:not([hidden]) ~ #action, #flight:not([hidden]) ~ #action {
     bottom: auto;
     top: calc(env(safe-area-inset-top) + 16px);
     right: calc(env(safe-area-inset-right) + 12px);
@@ -225,7 +228,7 @@ button[value="resume"] { background: #167257; }
 }
 
 @media (max-width: 460px) {
-  #drive output {
+  #drive output, #flight output {
     top: auto;
     bottom: calc(env(safe-area-inset-bottom) + 32px + clamp(60px, 17vmin, 85px));
   }

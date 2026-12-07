@@ -20,6 +20,13 @@
     <div id="screen-hint" role="status" hidden></div>
     <canvas id="game" aria-label="Ходьба — WASD, стрелки или стик слева. Для бега удерживайте Shift или кнопку «Бег». Для обзора проведите пальцем справа или нажмите на сцену и двигайте мышью. Esc освобождает курсор."></canvas>
     <div id="stick" aria-hidden="true"></div>
+    <div id="flight" hidden>
+      <output aria-label="Высота"></output>
+      <div class="altitude">
+        <button data-hold="climb">Вверх</button>
+        <button data-hold="descend">Вниз</button>
+      </div>
+    </div>
     <div id="drive" hidden>
       <output aria-label="Скорость"></output>
       <div class="steering">

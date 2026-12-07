@@ -23,7 +23,7 @@ import { buildTerrain } from './terrainView';
 import { buildRoads } from './roadsView';
 import { buildJunctions } from './junctionsView';
 import { buildBlocks } from './blocksView';
-import { buildRoofs } from './roofsView';
+import { buildHelicopters, buildRoofs } from './roofsView';
 import { buildPlatforms } from './platformView';
 import { buildMetroEntrances } from './metroEntrancesView';
 import { buildPublicRooms } from './publicRoomsView';
@@ -83,6 +83,7 @@ export function createView(engine: AbstractEngine, world: World) {
   buildStreet(scene, world.map);
   const syncDoors = buildDoors(scene, world.doors);
   const syncVehicles = buildVehicles(scene, world.vehicles);
+  const syncHelicopters = buildHelicopters(scene, world.helicopters);
   const syncAvatar = buildAvatar(scene, matte);
   const syncHomes = buildFurnishings(scene, world.furnished);
   const syncPublic = buildPublicFurniture(scene, world.publicFurnished);
@@ -130,7 +131,6 @@ export function createView(engine: AbstractEngine, world: World) {
   const camera = new TargetCamera('camera', Vector3.Zero(), scene);
   camera.fov = 0.85;
   camera.minZ = 0.05;
-  const radius = 8.2;
   const target = Vector3.Zero();
   let previousResets = world.resets;
   let wasOnFoot = false;
@@ -147,13 +147,15 @@ export function createView(engine: AbstractEngine, world: World) {
     }
     syncDoors();
     syncVehicles();
+    syncHelicopters();
     syncHomes(player, player.held);
     syncPublic(player, player.held);
     syncCabinets();
     for (const syncCarry of tables) syncCarry(player.held);
     for (const syncLamp of lamps) syncLamp();
     const car = world.driving;
-    const { x, y, z } = car ? vehiclePoint(car, 0, 1, 0) : player;
+    const radius = world.piloting ? 13 : 8.2;
+    const { x, y, z } = car ? vehiclePoint(car, 0, 1, 0) : world.piloting ?? player;
     target.set(x, car ? y : y + (station && player.rest ? 1.48 : 1), z);
     // Учитываем часть уклона вдоль взгляда, оставляя горизонт ровным.
     const angle = car ? world.yaw - car.yaw : 0;
@@ -162,7 +164,7 @@ export function createView(engine: AbstractEngine, world: World) {
     const horizontal = radius * Math.cos(pitch);
     // При работе с предметами смотрим через плечо, чтобы герой не заслонял ручки.
     const shoulder = focus && !player.rest && focus.kind !== 'door' && focus.kind !== 'vehicle'
-      && focus.kind !== 'ladder' && focus.kind !== 'metro' && !station ? 0.5 : 0;
+      && focus.kind !== 'ladder' && focus.kind !== 'helicopter' && focus.kind !== 'metro' && !station ? 0.5 : 0;
     camera.position.set(
       x - horizontal * Math.sin(world.yaw - shoulder),
       target.y + radius * Math.sin(pitch),
@@ -170,17 +172,17 @@ export function createView(engine: AbstractEngine, world: World) {
     );
     if (car) camera.position.y = Math.max(0.2, camera.position.y);
     // Оставляем место для ближней плоскости даже при косом взгляде вдоль стены.
-    const own = world.driving ?? player.rest;
+    const own = world.driving ?? world.piloting ?? player.rest;
     const walls = station?.walls ?? world.walls;
     const obstacles = own ? walls.filter(wall => wall !== own.collider) : walls;
     const fraction = segmentFraction(target, camera.position, obstacles, 0.2);
     Vector3.LerpToRef(target, camera.position, fraction, camera.position);
     // При появлении и смене позы направление задаёт точка размещения героя.
-    const onFoot = !world.driving && !player.rest;
+    const onFoot = !world.driving && !world.piloting && !player.rest;
     const animate = onFoot && wasOnFoot && previousResets === world.resets;
     // У стены рюкзак закрывает обзор. При взгляде сверху герой занимает меньше места.
     const hideDistance = 0.8 + 1.8 * Math.cos(world.pitch) ** 2;
-    syncAvatar(player, !world.driving && radius * fraction > hideDistance, animate ? seconds : undefined);
+    syncAvatar(player, !world.driving && !world.piloting && radius * fraction > hideDistance, animate ? seconds : undefined);
     previousResets = world.resets;
     wasOnFoot = onFoot;
     if (shoulder) {
