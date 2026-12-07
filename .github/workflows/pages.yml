@@ -7,7 +7,7 @@ on:
 
 concurrency:
   group: pages
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   build:
@@ -25,6 +25,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Record published revision
+        run: echo "$GITHUB_SHA" > dist/version.txt
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
