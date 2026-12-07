@@ -53,8 +53,9 @@ export const pierSeat = seat('shore-pier-bench', parkBox(pier.x + 2.03, pier.hei
 const courtApproach = ground('rise-courts');
 export const courtSeats = [-10.7, 10.7].map((z, i) => seat(`rise-courts-bench-${i + 1}`,
   parkBox(courtApproach.x - 14.65, 0, courtApproach.z + z, 2.3, 1.03, 0.72, Math.PI / 2)));
-export const airportSeat = seat('airport-front-bench', parkBox(airportFront.x + 2.27, 0, airportFront.z - 10.2,
-  2.24, 1.03, 0.68, -Math.PI / 2));
+// Лавка у южного торца терминала оставляет свободный проезд с авеню.
+export const airportSeat = seat('airport-front-bench', parkBox(airportFront.x - 1.65, 0,
+  airportFront.z - airportFront.width / 2 - 1.55, 2.24, 1.03, 0.68, Math.PI / 2));
 
 function sign(label: string, color: string, x: number, y: number, z: number, width: number, yaw = 0) {
   const board = parkBox(x, y + 1.06, z, width, 0.58, 0.095, yaw);
@@ -70,8 +71,8 @@ export const paddockSign = sign(paddock.label!, '#754A3A', paddock.x - paddock.w
 export const courtsSign = sign(courtApproach.label!, '#365356', courtApproach.x + 14, 0,
   courtApproach.z + 3.4, 2.6, Math.PI / 2);
 export const apronSign = sign(airportApron.label!, '#2E4665', airportApron.x + 17.1, 0, airportApron.z + 19.3, 2.95, Math.PI);
-export const terminalSign = sign('Входы в терминал', '#2E4665', airportFront.x + 2.25, 0,
-  airportFront.z + 9.75, 2.65, Math.PI / 2);
+export const terminalSign = sign('Входы в терминал', '#2E4665', airportFront.x - 3.95, 0,
+  airportFront.z + airportFront.width / 2 + 0.75, 2.65);
 export const outdoorSigns = [beachSign, pierSign, paddockSign, courtsSign, apronSign, terminalSign];
 
 export const outdoorSeats = [...beachSeats, pierSeat, ...courtSeats, airportSeat];

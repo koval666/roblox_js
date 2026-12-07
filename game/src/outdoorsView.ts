@@ -180,9 +180,10 @@ function airportExterior(draw: Geometry) {
   const apronLine = (x: number, z: number, width: number, depth: number, color = stripe) =>
     draw.box(at(x, airportApron.height + 0.016, z, width, 0.012, depth), color);
   draw.box(entry(0, 0.022, 2.3, airportFront.width - 0.2, 0.015, 0.72), '#97A9AD');
-  for (const x of [-4.5, 4.5]) {
+  // Оставляем переходы между кузовами даже при занятых соседних местах.
+  for (const x of [-5.1, 5.1]) {
     for (let row = 0; row < 7; row++) {
-      draw.box(entry(x, 0.025, -1.95 + row * 0.69, 2.21, 0.012, 0.32), cream);
+      draw.box(entry(x, 0.025, -1.95 + row * 0.69, 1.6, 0.012, 0.32), cream);
     }
   }
   apronLine(-16.8, 0, 0.14, airportApron.depth - 3.2);

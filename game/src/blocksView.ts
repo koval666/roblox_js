@@ -5,7 +5,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import {
   blockBuildings, blockGround, blockShelters,
-  cafeSeats, cafeTables, fuelPumps, goalFrames, shelterParts, type BlockGround,
+  cafeSeats, cafeTables, fuelPumps, goalFrames, parkingLayout, shelterParts, type BlockGround,
 } from './blocks';
 import { publicFacade } from './facades';
 import { geometry } from './parkView';
@@ -91,10 +91,8 @@ export function buildBlocks(scene: Scene) {
       paint(0, 0, 2.1, 0.42, '#F6DB84');
     }
     if (pad.bays) {
-      const pitch = width / pad.bays;
-      const markingDepth = Math.min(depth / 2 - 0.1, 4.7);
-      const back = depth / 2 - 0.3;
-      for (let i = 1; i < pad.bays; i++) paint(-width / 2 + i * pitch, back - markingDepth / 2, 0.1, markingDepth);
+      const { pitch, centerZ, depth: markingDepth, back } = parkingLayout(pad);
+      for (let i = 1; i < pad.bays; i++) paint(-width / 2 + i * pitch, centerZ, 0.1, markingDepth);
       paint(0, back, width - 0.35, 0.1);
     }
     if (pad.label && !detailedGroundLabels.has(id)) {

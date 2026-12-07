@@ -70,9 +70,10 @@ function ambulanceDetails(draw: Geometry) {
   const pad = localBox(ambulancePad);
   const line = (x: number, z: number, width: number, depth: number, color: string) =>
     draw.box(pad(x, 0.025, z, width, 0.008, depth), color);
-  line(2.4, -0.35, 0.16, 0.94, '#F9D784');
-  line(2.4, -0.35, 0.94, 0.16, '#F9D784');
-  for (const x of [0.53, 4.25]) line(x, -0.52, 0.11, 5.9, '#F9D784');
+  const center = ambulancePad.bayCenter ?? 0;
+  line(2.4, center, 0.16, 0.94, '#F9D784');
+  line(2.4, center, 0.94, 0.16, '#F9D784');
+  for (const x of [0.53, 4.25]) line(x, center, 0.11, 4.9, '#F9D784');
   draw.box(ambulanceSign.post, metal);
   draw.box(ambulanceSign.label, ambulanceSign.label.background);
 }

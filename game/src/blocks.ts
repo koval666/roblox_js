@@ -23,7 +23,18 @@ export type BlockGround = WallBox & {
   style: GroundStyle;
   label?: string;
   bays?: number;
+  // Смещение ряда вдоль локальной оси Z. По умолчанию ряд по центру.
+  bayCenter?: number;
+  reverseBays?: boolean;
 };
+
+export function parkingLayout(pad: BlockGround) {
+  if (!pad.bays) throw new Error(`Нет парковочных мест у ${pad.id}`);
+  const centerZ = pad.bayCenter ?? 0;
+  const depth = Math.min(5.2, pad.depth - 2 * Math.abs(centerZ) - 0.3);
+  const back = centerZ + (pad.reverseBays ? -1 : 1) * depth / 2;
+  return { pitch: pad.width / pad.bays, centerZ, depth, back };
+}
 
 const east = -Math.PI / 2;
 const west = Math.PI / 2;
@@ -127,7 +138,7 @@ export const blockUpperRooms = [
 ] as const;
 
 function ground(id: string, style: GroundStyle, x: number, z: number, width: number, depth: number,
-  options: Pick<BlockGround, 'label' | 'bays'> & { yaw?: number; y?: number } = {},
+  options: Pick<BlockGround, 'label' | 'bays' | 'bayCenter' | 'reverseBays'> & { yaw?: number; y?: number } = {},
 ): BlockGround {
   const { yaw = 0, y = 0.024, ...details } = options;
   return { id, style, x, y, z, yaw, width, depth, height: 0.007, ...details };
@@ -153,14 +164,15 @@ const pathStart = isletDeck.z + isletDeck.depth / 2;
 const pathEnd = isletHome.z - 4;
 
 export const blockGround: readonly BlockGround[] = [
-  ground('town-police-parking', 'parking', 13.25, 35, 16, 10.5, { bays: 4, yaw: east }),
+  ground('town-police-parking', 'parking', 13.25, 35, 16, 10.5, { bays: 4, bayCenter: 0.65, yaw: east }),
   drive('town-police-drive', 19.75, 31.5, 2.5, 5.2),
   ground('town-daycare-path', 'paving', -17, 22.75, 3.2, 7.5),
   ground('town-school-path', 'paving', -25, 64, 5.2, 2),
   ground('town-school-field-path', 'paving', schoolExit.at.x, schoolExit.at.z + fieldGap / 2,
     schoolExit.width + 1, fieldGap),
   schoolField,
-  ground('town-hospital-ambulance', 'parking', 14.75, 70.4, 9.6, 7.5, { bays: 2, yaw: west }),
+  ground('town-hospital-ambulance', 'parking', 14.75, 70.4, 9.6, 7.5,
+    { bays: 2, bayCenter: 0.78, reverseBays: true, yaw: west }),
   drive('town-hospital-drive', 19.75, 69, 2.5, 5.8),
   ground('town-hospital-path', 'paving', 14.75, 77.3, 4.2, 7.5, { yaw: west }),
   ground('town-hall-path', 'paving', 37, 70, 4.2, 3, { yaw: west }),
@@ -168,10 +180,10 @@ export const blockGround: readonly BlockGround[] = [
   drive('town-fire-curb-cut', 34.25, 88.5, 2.5, 6),
   ground('town-grocery-path', 'paving', 36.75, -3.7, 4.2, 2.5, { yaw: west }),
   ground('town-jetts-terrace', 'paving', 8.5, -27.75, 19, 6.5, { label: 'Терраса' }),
-  ground('town-motel-parking', 'parking', -18, -28.5, 24, 8, { bays: 7, yaw: north }),
+  ground('town-motel-parking', 'parking', -18, -28.5, 24, 8, { bays: 7, bayCenter: -0.3, yaw: north }),
   drive('town-motel-drive', -23.5, -23.25, 5.5, 2.5),
   ground('town-plaza-path', 'paving', 37.25, -40, 5.5, 3.5, { yaw: west }),
-  ground('town-plaza-parking', 'parking', 45.75, -80.75, 47.5, 20.5, { bays: 13, yaw: west }),
+  ground('town-plaza-parking', 'parking', 45.75, -80.75, 47.5, 20.5, { bays: 13, bayCenter: 7.5, yaw: west }),
   drive('town-plaza-drive', 34.25, -62, 2.5, 7.2),
   ground('town-rotten-robbie', 'paving', 86.5, -34, 22, 19, { label: 'Rotten Robbie' }),
   drive('town-rotten-drive', 81.25, -23.25, 5.5, 2.5),
@@ -181,7 +193,7 @@ export const blockGround: readonly BlockGround[] = [
   ground('town-hospital-pad', 'helipad', 4, 77, 12, 12, { y: 8.99 }),
   ground('town-frank-pad', 'helipad', 45.5, 44.5, 10.5, 10.5, { y: 8.19 }),
 
-  ground('airport-front', 'parking', 15.75, -91.5, 23, 5.5, { bays: 4, yaw: west }),
+  ground('airport-front', 'parking', 15.75, -91.5, 23, 5.5, { bays: 4, reverseBays: true, yaw: west }),
   ground('airport-access-drive', 'paving', 15.75, -78.75, 5.5, 2.5),
   ground('airport-apron', 'paving', -44, -116, 40, 50, { label: 'Перрон' }),
   ground('stables-access', 'paving', 43.75, 116, 16.5, 4.8),

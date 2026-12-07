@@ -1,4 +1,4 @@
-import { blockGround, blockShelters } from './blocks';
+import { blockGround, blockShelters, parkingLayout } from './blocks';
 import type { RestPlace } from './rest';
 import { localBox, type WallBox } from './structures';
 
@@ -33,7 +33,8 @@ const atAmbulance = localBox(ambulancePad);
 const atPlaza = localBox(plazaParking);
 
 // Машина стоит у глухого участка фасада. Бокс напротив въездных ворот свободен.
-const bay = atAmbulance(-2.4, 0, 0.78, 0, 0, 0);
+const { pitch, centerZ } = parkingLayout(ambulancePad);
+const bay = atAmbulance(-pitch / 2, 0, centerZ, 0, 0, 0);
 export const ambulanceSpawn = { x: bay.x, y: 0.031, z: bay.z, yaw: bay.yaw };
 
 function sign(post: WallBox, label: string, width: number, background: string) {
