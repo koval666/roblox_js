@@ -10,6 +10,13 @@ const stepHeight = 0.2;
 const clearance = 0.02;
 const gravity = 18;
 
+// Полусумма сторон ограничивает проекцию повёрнутого прямоугольника на любую ось.
+// Учитываем весь путь, чтобы длинный шаг не пропустил тонкую стену.
+function nearby(point: Point, box: WallBox, reach: number) {
+  const bound = (box.width + box.depth) / 2 + reach;
+  return Math.abs(point.x - box.x) <= bound && Math.abs(point.z - box.z) <= bound;
+}
+
 // Переносим отрезок в систему стены и пересекаем интервалы по трём осям.
 // Расширение границ на полуширину тела позволяет проверять весь путь его центра.
 function firstHit(
@@ -19,7 +26,9 @@ function firstHit(
   let fraction = 1;
   let normalX = 0;
   let normalZ = 0;
+  const reach = Math.max(Math.abs(dx), Math.abs(dz)) + 2 * radius + epsilon;
   for (const wall of walls) {
+    if (!wall.glass && !nearby(from, wall, reach)) continue;
     let padding = radius;
     if (walking && wall.surface) {
       const feet = from.y - halfHeight - clearance;
@@ -125,6 +134,7 @@ function edgeDistance(point: Point, wall: WallBox) {
 export function supportHeight(point: Point, surfaces: readonly WallBox[]) {
   let floor = 0;
   for (const surface of surfaces) {
+    if (!nearby(point, surface, epsilon)) continue;
     const edge = edgeDistance(point, surface);
     if (edge < -epsilon) continue;
     const ratio = surface.surface === 'slope' ? Math.min(1, edge / slopeRun(surface)) : 1;
@@ -141,6 +151,12 @@ type Walker = Point & { verticalSpeed?: number; grounded?: boolean };
 export function walk(from: Walker, dx: number, dz: number, walls: readonly WallBox[], surfaces: readonly WallBox[], seconds = 0) {
   // Даже за длинный шаг не пропускаем промежуточные ступени и вершину прыжка.
   const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.12), Math.ceil(seconds * 60));
+  if (count > 1) {
+    // Скольжение вдоль стен меняет направление, но не увеличивает длину пути.
+    const reach = Math.hypot(dx, dz) + 2 * playerRadius + 3 * count * epsilon;
+    walls = walls.filter(wall => wall.glass || nearby(from, wall, reach));
+    surfaces = surfaces.filter(surface => nearby(from, surface, reach));
+  }
   const dt = seconds / count;
   let { verticalSpeed = 0, grounded = true } = from;
   let position = from;
@@ -150,6 +166,7 @@ export function walk(from: Walker, dx: number, dz: number, walls: readonly WallB
     let floor = supportHeight(position, surfaces);
     let ceiling = Infinity;
     for (const wall of walls) {
+      if (!nearby(position, wall, 2 * playerRadius)) continue;
       const top = wall.y + wall.height;
       const above = wall.y >= position.y + playerHeight - epsilon;
       // На низкое препятствие можно запрыгнуть. При спуске нельзя провалиться
