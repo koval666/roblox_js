@@ -5,7 +5,9 @@ export interface WallBox extends Pose {
   width: number;
   height: number;
   depth: number;
-  surface?: 'flat' | 'slope' | 'ramp';
+  surface?: 'flat' | 'slope' | 'ramp' | 'vehicle';
+  // Насколько подножие стекла выступает за границу крыши вдоль локальной Z.
+  glass?: { front: number; rear: number };
 }
 
 // Пандус поднимается вдоль локальной +Z. Высокий торец стыкуется

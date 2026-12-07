@@ -13,6 +13,7 @@ import { junctionWalls } from './junctions';
 import { findInteraction } from './interaction';
 import { createDoor, toggleDoor, updateDoor } from './doors';
 import { createVehicles, type Vehicle } from './vehicles';
+import { walkingObstacles } from './carSteps';
 import { drive, enterCar, leaveCar } from './driving';
 import { walkAndSwim } from './swim';
 import { houseCeiling, houseFloor, houseLevels, houseWalls, localBox, type WallBox } from './structures';
@@ -206,9 +207,11 @@ export function step(world: World, actions: Actions, seconds: number) {
     player.grounded = false;
     player.verticalSpeed = jumpSpeed;
   }
+  const distance = 4 * seconds;
+  const { walls, surfaces } = walkingObstacles(world, distance);
   const next = world.location === 'island'
-    ? walkAndSwim(player, moveX, moveZ, world.walls, world.surfaces, seconds)
-    : walk(player, 4 * seconds * moveX, 4 * seconds * moveZ, world.walls, world.surfaces, seconds);
+    ? walkAndSwim(player, moveX, moveZ, walls, surfaces, seconds)
+    : walk(player, distance * moveX, distance * moveZ, walls, surfaces, seconds);
   const { x, z } = next;
   const walked = Math.hypot(x - player.x, z - player.z);
   player.walkDistance = walked > 1e-6 ? player.walkDistance + walked : 0;

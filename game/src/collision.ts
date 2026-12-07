@@ -25,7 +25,13 @@ function firstHit(
       const feet = from.y - halfHeight - clearance;
       // Опору под ногами обрабатывает supportHeight. У края верхней площадки
       // сужаем зазор к ногам, чтобы можно было пройти последние ступени.
-      if (wall.surface === 'ramp') {
+      if (wall.surface === 'vehicle') {
+        if (wall.y + wall.height <= feet + epsilon) continue;
+        // При сходе с края можно упасть ближе к кузову, чем радиус героя.
+        // Разрешаем отойти, сохраняя запрет на движение внутрь.
+        padding = Math.max(0, -edgeDistance(from, wall) - epsilon);
+        if (!wall.glass) padding = Math.min(radius, padding);
+      } else if (wall.surface === 'ramp') {
         if (rampHeight(from, wall) <= feet + stepHeight + epsilon) continue;
       } else {
         if (wall.y <= feet + epsilon || wall.y + wall.height <= feet + stepHeight + epsilon) continue;
@@ -53,10 +59,10 @@ function firstHit(
     }
     // Горизонтальное сечение холма сужается с высотой. Камера учитывает те же скаты.
     const taper = wall.surface === 'slope' ? slopeRun(wall) / wall.height : 0;
-    function clip(start: number, delta: number, extent: number, axisX: number, axisZ: number) {
+    function clip(start: number, delta: number, extent: number, axisX: number, axisZ: number, back = extent) {
       const inset = taper * (from.y - halfHeight - wall.y);
       return plane(start + inset - extent, delta + taper * dy, axisX, axisZ)
-        && plane(-start + inset - extent, -delta + taper * dy, -axisX, -axisZ);
+        && plane(-start + inset - back, -delta + taper * dy, -axisX, -axisZ);
     }
 
     // У пандуса одна наклонная грань. Луч камеры касается её на той же
@@ -66,10 +72,14 @@ function firstHit(
       const run = x * sin + z * cos + wall.depth / 2 + padding;
       if (!plane(from.y - halfHeight - wall.y - grade * run, dy - grade * (dx * sin + dz * cos), -sin, -cos)) continue;
     }
+    const bottom = from.y - halfHeight - (walking && wall.surface === 'vehicle' ? clearance : 0);
+    const glass = walking && wall.glass;
+    const front = glass ? Math.min(padding, glass.front) : padding;
+    const rear = glass ? Math.min(padding, glass.rear) : padding;
     if (!plane(wall.y - from.y - halfHeight, -dy, 0, 0)
-      || !plane(from.y - wall.y - wall.height - halfHeight, dy, 0, 0)
-      || !clip(x * cos - z * sin, dx * cos - dz * sin, wall.width / 2 + padding, cos, -sin)
-      || !clip(x * sin + z * cos, dx * sin + dz * cos, wall.depth / 2 + padding, sin, cos)) continue;
+      || !plane(bottom - wall.y - wall.height, dy, 0, 0)
+      || !clip(x * cos - z * sin, dx * cos - dz * sin, wall.width / 2 + Math.min(radius, padding), cos, -sin)
+      || !clip(x * sin + z * cos, dx * sin + dz * cos, wall.depth / 2 + front, sin, cos, wall.depth / 2 + rear)) continue;
 
     fraction = Math.max(0, enter);
     normalX = nx;
@@ -119,7 +129,9 @@ export function supportHeight(point: Point, surfaces: readonly WallBox[]) {
     if (edge < -epsilon) continue;
     const ratio = surface.surface === 'slope' ? Math.min(1, edge / slopeRun(surface)) : 1;
     const top = surface.surface === 'ramp' ? rampHeight(point, surface) : surface.y + surface.height * ratio;
-    if (top <= point.y + stepHeight + epsilon) floor = Math.max(floor, top);
+    // На кузов надо запрыгнуть на полную высоту, без прибавки за ступень.
+    const rise = surface.surface === 'vehicle' ? 0 : stepHeight;
+    if (top <= point.y + rise + epsilon) floor = Math.max(floor, top);
   }
   return floor;
 }
