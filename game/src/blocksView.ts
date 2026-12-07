@@ -1,13 +1,15 @@
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
-import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import {
-  blockBuildings, blockGround, blockPlane, blockPlaneParts, blockShelters, blockUpperRooms,
-  shelterParts, type BlockGround,
+  blockBuildings, blockGround, blockShelters,
+  cafeSeats, cafeTables, fuelPumps, goalFrames, shelterParts, type BlockGround,
 } from './blocks';
+import { publicFacade } from './facades';
+import { geometry } from './parkView';
+import { buildPlane } from './planeView';
 import { buildLabels } from './labelsView';
 import { localBox, type WallBox } from './structures';
 
@@ -15,6 +17,11 @@ const groundColors: Record<BlockGround['style'], string> = {
   paving: '#8E9BA5', parking: '#626D7A', drive: '#788590', field: '#80A75B', court: '#495969',
   paddock: '#B9A46D', helipad: '#485661', deck: '#A6896E',
 };
+
+const detailedGroundLabels = new Set([
+  'town-jetts-terrace', 'town-rotten-robbie', 'town-school-field',
+  'airport-apron', 'stables-paddock', 'rise-courts', 'shore-pier',
+]);
 
 export function buildBlocks(scene: Scene) {
   const unit = CreateBox('block-unit', { size: 1 }, scene);
@@ -52,44 +59,17 @@ export function buildBlocks(scene: Scene) {
     }
   }
 
-  const labels: (WallBox & { label: string })[] = [];
+  const labels: (WallBox & { label: string; background?: string; doubleSided?: boolean })[] = [];
 
   for (const building of blockBuildings) {
-    const { id, color, width, depth, height, entrances } = building;
-    const facade = -depth / 2;
-    const box = localBox(building);
+    const { id, height } = building;
+    const { wallColor, roofColor, details, signs } = publicFacade(building);
     for (const wall of building.walls) {
       const roof = wall.y === height;
-      solid(roof ? id : `${id}-shell`, wall, roof ? '#596675' : color, !roof);
+      solid(roof ? id : `${id}-shell`, wall, roof ? roofColor : wallColor, !roof);
     }
-    const doorHeight = Math.max(...entrances.map(door => door.height));
-    const signWidth = Math.min(width - 0.5, 9.5);
-    const signHeight = Math.min(1.2, height - doorHeight - 0.1);
-    labels.push({ ...box(0, doorHeight + 0.06, facade - 0.13, signWidth, signHeight, 0), label: building.label });
-
-    for (const door of entrances) {
-      const { offset, width, height } = door;
-      const trim = '#EBF2F2';
-      solid('entry-threshold', box(offset, 0.034, facade - 0.38, width, 0.015, 1.25), '#D6E1DE');
-      solid('entry-lintel', box(offset, height, facade - 0.045, width, 0.08, 0.1), trim);
-      for (const side of [-1, 1]) {
-        solid('entry-jamb', box(offset + side * (width / 2 + 0.025), 0, facade - 0.045, 0.05, height, 0.1), trim);
-      }
-    }
-
-    for (let x = -(width - 2) / 2; x <= width / 2 - 0.9; x += 2) {
-      if (entrances.some(door => Math.abs(x - door.offset) < door.width / 2 + 0.85)) continue;
-      solid('front-window', box(x, 1.1, facade - 0.015, 1.45, 1.45, 0.04), '#3C657B');
-      solid('front-window-sill', box(x, 1.03, facade - 0.06, 1.53, 0.10, 0.14), '#D9E3E6');
-    }
-
-    if (height >= 6) {
-      const upperRoom = blockUpperRooms.find(room => room.buildingId === id);
-      solid('upper-window-band', box(0, height - 1.82, facade - 0.03, width - 0.5, 1.17, 0.07), upperRoom?.color ?? '#3C657B');
-      if (upperRoom) {
-        labels.push({ ...box(0, height - 1.77, facade - 0.13, Math.min(8, width - 0.2), 0.98, 0), label: upperRoom.label });
-      }
-    }
+    for (const detail of details) solid(`${id}-facade`, detail, detail.color);
+    labels.push(...signs);
   }
 
   for (const pad of blockGround) {
@@ -99,13 +79,13 @@ export function buildBlocks(scene: Scene) {
     const paint = (x: number, z: number, width: number, depth: number, color = '#E7E7D8') =>
       solid(`${id}-paint`, box(x, height + 0.008, z, width, 0.007, depth), color);
 
-    if (style === 'field' || style === 'paddock' || style === 'helipad' || style === 'court') {
+    if (style === 'field' || style === 'helipad') {
       for (const side of [-1, 1]) {
         paint(side * (width / 2 - 0.55), 0, 0.13, depth - 1);
         paint(0, side * (depth / 2 - 0.55), width - 1, 0.13);
       }
     }
-    if (style === 'field' || style === 'court') paint(0, 0, 0.15, depth - 1.1);
+    if (style === 'field') paint(0, 0, 0.15, depth - 1.1);
     if (style === 'helipad') {
       for (const side of [-1, 1]) paint(side, 0, 0.42, 3.7, '#F6DB84');
       paint(0, 0, 2.1, 0.42, '#F6DB84');
@@ -117,10 +97,7 @@ export function buildBlocks(scene: Scene) {
       for (let i = 1; i < pad.bays; i++) paint(-width / 2 + i * pitch, back - markingDepth / 2, 0.1, markingDepth);
       paint(0, back, width - 0.35, 0.1);
     }
-    if (style === 'deck') {
-      for (let z = -depth / 2 + 0.45; z < depth / 2; z += 0.85) paint(0, z, width - 0.14, 0.035, '#746050');
-    }
-    if (pad.label) {
+    if (pad.label && !detailedGroundLabels.has(id)) {
       const signZ = -depth / 2 + 0.55;
       solid('place-sign-post', box(0, height, signZ + 0.05, 0.08, 1.25, 0.08), '#667582');
       labels.push({ ...box(0, height + 1.2, signZ, Math.min(4.2, width - 0.4), 0.78, 0), label: pad.label });
@@ -136,15 +113,38 @@ export function buildBlocks(scene: Scene) {
       label: shelter.label });
   }
 
-  const { fuselage, wings, tail } = blockPlaneParts;
-  const aircraft = CreateSphere(blockPlane.id, { diameter: 1, segments: 10 }, scene);
-  aircraft.scaling.set(fuselage.width, fuselage.height, fuselage.depth);
-  aircraft.position.set(fuselage.x, fuselage.y + fuselage.height / 2, fuselage.z);
-  aircraft.material = material('#E6EBF1');
-  aircraft.isPickable = false;
-  aircraft.freezeWorldMatrix();
-  solid('airport-plane-wings', wings, '#ABBED3');
-  solid('airport-plane-tail', tail, '#6489AB');
+  const patio = geometry();
+  for (const { x, y, z } of cafeTables) {
+    patio.cylinder(x, y, z, 0.72, 0.12, 0.14, '#364649');
+    patio.cylinder(x, y + 0.14, z, 0.085, 0.085, 3.02, '#765243');
+    patio.cylinder(x, y + 0.78, z, 1.45, 1.45, 0.1, '#FFF6E1');
+    patio.cylinder(x, y + 2.75, z, 3.9, 0.16, 0.64, '#70D7DE', 8);
+    patio.cylinder(x, y + 2.68, z, 3.9, 3.9, 0.07, '#49B3C0', 8);
+  }
+  for (const { collider } of cafeSeats) {
+    const box = localBox(collider);
+    const red = '#C53D3D';
+    patio.box(box(0, 0.48, 0, 0.82, 0.1, 0.82), red);
+    for (const side of [-1, 1]) {
+      patio.box(box(side * 0.34, 0, 0.34, 0.08, 0.49, 0.08), red);
+      patio.box(box(side * 0.34, 0, -0.34, 0.08, 1.14, 0.08), red);
+    }
+    for (const y of [0.76, 1.02]) patio.box(box(0, y, -0.34, 0.76, 0.12, 0.08), red);
+  }
+  patio.finish(scene, 'town-jetts-terrace-furniture');
+  for (const pump of fuelPumps) {
+    const box = localBox(pump);
+    solid('fuel-base', box(0, 0, 0, 1.28, 0.22, 0.92), '#506473');
+    solid('fuel-pump', box(0, 0.22, 0, 1.08, 1.88, 0.7), '#ECEFE6');
+    solid('fuel-band', box(0, 0.27, 0, 1.1, 0.65, 0.72), '#3B649C');
+    for (const side of [-1, 1]) {
+      solid('fuel-display', box(0, 1.32, side * 0.36, 0.8, 0.45, 0.04), '#273746');
+      solid('fuel-readout', box(0, 1.5, side * 0.39, 0.48, 0.1, 0.025), '#ECEFE6');
+      solid('fuel-hose', box(side * 0.58, 0.55, 0, 0.09, 1.05, 0.11), '#273746');
+    }
+  }
+  for (const bar of goalFrames) solid('goal-frame', bar, '#ECEFE6');
+  buildPlane(scene);
 
   for (const [paint, batch] of batches) {
     const mesh = batch.length === 1 ? batch[0] : Mesh.MergeMeshes(batch, true, true);
@@ -156,6 +156,6 @@ export function buildBlocks(scene: Scene) {
   }
   unit.dispose();
   buildLabels(scene, 'block-labels', labels.map(label => ({
-    ...label, background: '#283D4C', doubleSided: true,
+    background: '#283D4C', doubleSided: true, ...label,
   })));
 }

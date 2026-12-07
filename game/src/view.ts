@@ -13,6 +13,7 @@ import { buildAvatar } from './avatar';
 import { buildRestPlaces } from './restView';
 import { buildCabinets } from './cabinetView';
 import { buildCarry } from './carryView';
+import { buildFurnishings } from './furnishingsView';
 import { buildVehicles } from './vehicleView';
 import { segmentFraction } from './collision';
 import { buildStreet } from './streetView';
@@ -21,6 +22,9 @@ import { buildTerrain } from './terrainView';
 import { buildRoads } from './roadsView';
 import { buildJunctions } from './junctionsView';
 import { buildBlocks } from './blocksView';
+import { buildPublicRooms } from './publicRoomsView';
+import { buildPublicFurniture } from './publicFurnitureView';
+import { buildOutdoors } from './outdoorsView';
 import { buildPark } from './parkView';
 import { buildDoors } from './doorView';
 import { currentTarget, type World } from './game';
@@ -53,6 +57,8 @@ export function createView(engine: AbstractEngine, world: World) {
     buildRoads(scene);
     buildJunctions(scene);
     buildBlocks(scene);
+    buildPublicRooms(scene);
+    buildOutdoors(scene);
     buildPark(scene);
     scene.fogStart = 60;
     scene.fogEnd = 185;
@@ -66,9 +72,16 @@ export function createView(engine: AbstractEngine, world: World) {
   const syncDoors = buildDoors(scene, world.doors);
   const syncVehicles = buildVehicles(scene, world.vehicles);
   const syncAvatar = buildAvatar(scene, matte);
-  buildRestPlaces(scene, world.places);
-  const syncCabinets = buildCabinets(scene, world.cabinets);
-  const tables = world.tables.map(set => buildCarry(scene, set));
+  const syncHomes = buildFurnishings(scene, world.furnished);
+  const syncPublic = buildPublicFurniture(scene, world.publicFurnished);
+  const groups = [...world.furnished, ...world.publicFurnished];
+  const standalone = <T>(items: T[], select: (home: typeof groups[number]) => T[]) => {
+    const indoors = new Set(groups.flatMap(select));
+    return items.filter(item => !indoors.has(item));
+  };
+  buildRestPlaces(scene, standalone(world.places, home => home.places));
+  const syncCabinets = buildCabinets(scene, standalone(world.cabinets, home => home.cabinets));
+  const tables = standalone(world.tables, home => home.tables).map(set => buildCarry(scene, set));
   const off = matte('lamp-off', '#58627A');
   const on = matte('lamp-on', '#FFF2B0');
   on.emissiveColor = Color3.FromHexString('#FFCA67');
@@ -112,6 +125,8 @@ export function createView(engine: AbstractEngine, world: World) {
   function sync(focus = currentTarget(world), seconds = 0) {
     syncDoors();
     syncVehicles();
+    syncHomes(player, player.held);
+    syncPublic(player, player.held);
     syncCabinets();
     for (const syncCarry of tables) syncCarry(player.held);
     for (const syncLamp of lamps) syncLamp();
@@ -133,7 +148,9 @@ export function createView(engine: AbstractEngine, world: World) {
     // При появлении и смене позы направление задаёт точка размещения героя.
     const onFoot = !world.driving && !player.rest;
     const animate = onFoot && wasOnFoot && previousResets === world.resets;
-    syncAvatar(player, !world.driving && radius * fraction > 0.8, animate ? seconds : undefined);
+    // У стены рюкзак закрывает обзор. При взгляде сверху герой занимает меньше места.
+    const hideDistance = 0.8 + 1.8 * Math.cos(world.pitch) ** 2;
+    syncAvatar(player, !world.driving && radius * fraction > hideDistance, animate ? seconds : undefined);
     previousResets = world.resets;
     wasOnFoot = onFoot;
     if (shoulder) {

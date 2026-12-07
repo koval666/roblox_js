@@ -1,5 +1,7 @@
 import { islandPoint } from './island';
 import type { Pose } from './map';
+import { planeWalls } from './plane';
+import type { RestPlace } from './rest';
 import { localBox, type WallBox } from './structures';
 
 type Entrance = { id: string; width: number; height: number; offset: number; at: Pose; approach: Pose };
@@ -9,6 +11,7 @@ export type BlockBuilding = WallBox & {
   label: string;
   color: string;
   entrances: Entrance[];
+  rearEntrance?: Entrance;
   walls: WallBox[];
 };
 
@@ -29,6 +32,7 @@ const south = 0;
 
 function building(id: string, label: string, color: string, x: number, z: number,
   width: number, depth: number, height: number, yaw: number, doors: readonly Door[] = [['main', 0, 2.3, 2.7]],
+  rearDoor?: Door,
 ): BlockBuilding {
   const pose = { x, y: 0, z, yaw };
   const box = localBox(pose);
@@ -38,27 +42,30 @@ function building(id: string, label: string, color: string, x: number, z: number
   const walls = [
     box(-sideX, 0, 0, thickness, height, depth - 2 * thickness),
     box(sideX, 0, 0, thickness, height, depth - 2 * thickness),
-    box(0, 0, faceZ, width, height, thickness),
     box(0, height, 0, width + 0.28, 0.18, depth + 0.28),
   ];
-  const point = (offset: number, depth: number): Pose => {
-    const { x, y, z, yaw } = box(offset, 0, depth, 0, 0, 0);
-    return { x, y, z, yaw };
-  };
-  const entrances: Entrance[] = [];
-  let left = -width / 2;
-  for (const [doorId, offset, doorWidth, doorHeight] of doors) {
-    const start = offset - doorWidth / 2;
-    walls.push(box((left + start) / 2, 0, -faceZ, start - left, height, thickness));
-    walls.push(box(offset, doorHeight, -faceZ, doorWidth, height - doorHeight, thickness));
-    left = offset + doorWidth / 2;
-    entrances.push({
-      id: `${id}-${doorId}`, width: doorWidth, height: doorHeight, offset,
-      at: point(offset, -depth / 2), approach: point(offset, -depth / 2 - 1.3),
+  function face(openings: readonly Door[], side: -1 | 1): Entrance[] {
+    const point = (offset: number, distance: number): Pose => {
+      const { x, y, z, yaw } = box(offset, 0, side * distance, 0, 0, 0);
+      return { x, y, z, yaw: yaw + (side === 1 ? Math.PI : 0) };
+    };
+    let left = -width / 2;
+    const entrances = openings.map(([doorId, offset, doorWidth, doorHeight]) => {
+      const start = offset - doorWidth / 2;
+      walls.push(box((left + start) / 2, 0, side * faceZ, start - left, height, thickness));
+      walls.push(box(offset, doorHeight, side * faceZ, doorWidth, height - doorHeight, thickness));
+      left = offset + doorWidth / 2;
+      return {
+        id: `${id}-${doorId}`, width: doorWidth, height: doorHeight, offset,
+        at: point(offset, depth / 2), approach: point(offset, depth / 2 + 1.3),
+      };
     });
+    walls.push(box((left + width / 2) / 2, 0, side * faceZ, width / 2 - left, height, thickness));
+    return entrances;
   }
-  walls.push(box((left + width / 2) / 2, 0, -faceZ, width / 2 - left, height, thickness));
-  return { ...pose, id, label, color, width, height, depth, entrances, walls };
+  const entrances = face(doors, -1);
+  const [rearEntrance] = face(rearDoor ? [rearDoor] : [], 1);
+  return { ...pose, id, label, color, width, height, depth, entrances, rearEntrance, walls };
 }
 
 // Границы и размеры — проектная разметка G05. Локальная ось −Z смотрит на улицу.
@@ -102,7 +109,7 @@ export const blockBuildings: readonly BlockBuilding[] = [
     [['main', -3, 2.4, 2.8], ['showroom', 3, 4.0, 3.2]]),
 
   building('airport-terminal', 'Аэропорт · Терминал', '#8FAEC4', 4.5, -91.5, 23, 17, 8.2, east,
-    [['departures', -4.5, 3.5, 3.3], ['arrivals', 4.5, 3.5, 3.3]]),
+    [['departures', -4.5, 3.5, 3.3], ['arrivals', 4.5, 3.5, 3.3]], ['gate-exit', -7.2, 2.7, 2.9]),
   building('airport-tower', 'Диспетчерская', '#A5B6C9', -13, -91.5, 6, 6, 14.2, east),
   building('airport-hangar', 'Ангар', '#8C969D', -16, -123, 19, 15, 8, west,
     [['apron', 0, 11.2, 6.3]]),
@@ -195,19 +202,31 @@ export function shelterParts(shelter: Shelter): WallBox[] {
   ];
 }
 
-export const blockPlane = { id: 'airport-plane', x: -44, y: 0, z: -115, yaw: north };
-const plane = localBox(blockPlane);
-export const blockPlaneParts = {
-  fuselage: plane(0, 0.9, 0, 3.5, 3.3, 19),
-  wings: plane(0, 2.8, 0.8, 21, 0.28, 3.8),
-  tail: plane(0, 2.6, 7.1, 0.38, 3.7, 2.3),
-};
+export { blockPlane } from './plane';
 
 export const blockSurfaces: WallBox[] = [{ ...deck, surface: 'flat' }];
+
+// По обе стороны входа оставляем проход от перехода к ресторану.
+const terrace = localBox(blockGround.find(pad => pad.id === 'town-jetts-terrace')!);
+export const cafeTables = [-5, 5].map(x => terrace(x, 0, 0, 1.45, 0.88, 1.45));
+export const cafeSeats = cafeTables.flatMap((table, index) => [-1, 1].map((side): RestPlace => {
+  const collider = localBox(table)(side * 1.55, 0, 0, 0.82, 1.14, 0.82);
+  collider.yaw = -side * Math.PI / 2;
+  return { ...collider, y: collider.y + 0.78, kind: 'chair', surfaceHeight: 0.58,
+    id: `town-jetts-seat-${index}-${side > 0 ? 'right' : 'left'}`, collider };
+}));
+const canopy = localBox(blockShelters.find(shelter => shelter.id === 'town-rotten-pumps')!);
+export const fuelPumps = [-4, 2.7].map(x => canopy(x, 0, 0, 1.28, 2.1, 0.92));
+const field = localBox(blockGround.find(pad => pad.id === 'town-school-field')!);
+export const goalFrames = [-13.6, 13.6].flatMap(x => [
+  field(x, 0, -2.5, 0.16, 2.7, 0.16), field(x, 0, 2.5, 0.16, 2.7, 0.16),
+  field(x, 2.7, 0, 0.16, 0.16, 5.16),
+]);
 
 export const blockWalls: WallBox[] = [
   ...blockBuildings.flatMap(building => building.walls),
   ...blockShelters.flatMap(shelterParts),
-  ...Object.values(blockPlaneParts),
+  ...planeWalls,
   ...blockSurfaces,
+  ...cafeTables, ...cafeSeats.map(seat => seat.collider), ...fuelPumps, ...goalFrames,
 ];

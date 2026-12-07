@@ -84,6 +84,8 @@
 
 ## Реестр M02
 
+**Предварительные интерьеры общественных зданий.** По решению от 7 декабря 2026 года при нехватке снимков обустраиваем комнаты по назначению. Считаем их планировку, размеры и расстановку мебели предварительными до сверки с видеотуром. Готовность игровой комнаты по B03–B04 и подтверждение её планировки по M03 учитываем отдельно. Первые ориентиры есть для [школы](references.md#школа) и [больницы](references.md#больница).
+
 **К** — [официальный путеводитель и схемы](https://www.brookhavenrp.com/guides/brookhaven-map), **М** — [путеводитель по локациям](https://www.brookhavenrp.com/guides/locations-worth-knowing), **Е** — [путеводитель по заведениям](https://www.brookhavenrp.com/guides/places-to-eat-brookhaven), **Т** — [транспорт](https://www.brookhavenrp.com/guides/vehicles), **В** — [авиация](https://www.brookhavenrp.com/guides/how-to-fly-in-brookhaven). Коды C и D отсылают к [снимкам](references.md#снимки-игрока). Цифра при К обозначает метку на схеме центра.
 
 Родитель обозначает зону, комплекс или здание. Группы торговых помещений служат для учёта. Связь соседей в таблице обозначает положение, прямой переход указан в графе «Подход и вход». Знак `?` оставляет связь, границу, дверь или планировку на M03. Коды G и B — применимые открытые работы [плана](../ROADMAP.md). Сверка реализации B07 требуется для обеих зон.
@@ -114,87 +116,87 @@
 | `town-pool` Бассейн | `town-park` | К 11, C1, D4–D5 | За `town-playground` в сторону `town-bank`, рядом `town-metro-entrance` | С дорожек парка, границы чаши и вход в воду ? | [x] B05 |
 | `town-metro-entrance` Вход в метро | `town-park` | C1, D5, Т | Навес с надписью «Метро» у `town-pool`, на тротуаре рядом велосипеды | С `town-street`. Название станции, спуск и выходы ? | B03, B05 |
 | `town-stop-bank` Остановка у банка | `town` | D5 | Навес у конца паркового квартала рядом с `town-bank-junction` | С тротуара вдоль `town-street` | G05, B05 |
-| `town-police` Полицейский участок | `town` | К 1, C1, C7, D1–D2 | За фонтаном по +Z, перед `town-hospital-junction` | Фасад вдоль `town-avenue`, подъезд к размеченным местам. Дверь и внутренние связи ? | G05, B02, B03 |
+| `town-police` Полицейский участок | `town` | К 1, C1, C7, D1–D2 | За фонтаном по +Z, перед `town-hospital-junction` | Фасад вдоль `town-avenue`, подъезд к размеченным местам. Дверь и внутренние связи ? | G05, [x] B02, [x] B03 |
 | `town-police-pad` Вертолётная площадка | `town-police` | К 1, C1, D1, В | Верхняя крыша участка | Способ подъёма ? | B05 |
-| `town-daycare` Детский центр усыновления и ухода | `town` | К 12, К 11 | В квартале `town-park` рядом с `town-police`, со стороны ряда `town-maple-row` | Фасад, этажи и входы ? | G05, B02, B03 |
-| `town-hospital` Brookhaven General Hospital | `town` | К 2, D2–D3, М | За `town-hospital-junction` по +Z. Соседи `town-school`, `town-hall` через проспект | Фасад со стороны `town-avenue`, обозначен подъезд экстренных служб. Привязка дверей ? | G05, B02, B03 |
-| `town-hospital-reception` Приёмная | `town-hospital` | М | Ниже упомянутого в путеводителе верхнего этажа. Связь с `town-hospital-wards` ? | Через вход больницы, дверь и маршрут ? | B03, B04 |
-| `town-hospital-wards` Палаты | `town-hospital` | М, D2 | Внутри больницы, расположение и количество ? | Доступ из приёмной уточнить | B03, B04 |
+| `town-daycare` Детский центр усыновления и ухода | `town` | К 12, К 11 | В квартале `town-park` рядом с `town-police`, со стороны ряда `town-maple-row` | Фасад, этажи и входы ? | G05, [x] B02, [x] B03 |
+| `town-hospital` Brookhaven General Hospital | `town` | К 2, D2–D3, М | За `town-hospital-junction` по +Z. Соседи `town-school`, `town-hall` через проспект | Фасад со стороны `town-avenue`, обозначен подъезд экстренных служб. Привязка дверей ? | G05, [x] B02, [x] B03 |
+| `town-hospital-reception` Приёмная | `town-hospital` | М | Ниже упомянутого в путеводителе верхнего этажа. Связь с `town-hospital-wards` ? | Через вход больницы, дверь и маршрут ? | [x] B03, [x] B04 |
+| `town-hospital-wards` Палаты | `town-hospital` | М, D2 | Внутри больницы, расположение и количество ? | Доступ из приёмной уточнить | [x] B03, [x] B04 |
 | `town-hospital-pad` Вертолётная площадка | `town-hospital` | К 2, D2, В | На крыше, спасательный вертолёт | Путь с этажей ? | B05 |
 | `town-hospital-ambulance` Площадка скорой | `town-hospital` | D2–D3 | Перед фасадом у `town-hospital-junction`, видны автомобиль и указатель экстренных служб | С проспекта или боковой улицы, въезд и дверь ? | G05, B05 |
-| `town-school` Brookhaven High School | `town` | К 3, М | На `town-school-street`, рядом с `town-hospital` и своим полем | С `town-school-street`, двери ? | G05, B02, B03 |
-| `town-school-classroom` Учебный класс | `town-school` | М, [обзор школы](references.md#школа) | Подтверждён кабинет Art. Этаж и число классов ? | У входа в школу лестница и галерея, путь от них к классу и полю ? | B03, B04 |
-| `town-school-field` Футбольное поле | `town-school` | К 3 | Сторона школы в направлении +Z | Подход с улицы или из школы ? | G05, B05 |
-| `town-hall` Мэрия | `town` | К 4, D2–D3 | После `town-hall-junction` по +Z, рядом `town-fire` | Парадная лестница и вход с `town-avenue`, внутренние двери ? | G05, B02, B03 |
-| `town-fire` Пожарная часть | `town` | К 4, D3, Т | За `town-hall`, ближе к `arch-hospital` | Ворота со стороны `town-avenue`, пешеходная дверь и путь наверх ? | G05, B02, B03 |
+| `town-school` Brookhaven High School | `town` | К 3, М | На `town-school-street`, рядом с `town-hospital` и своим полем | С `town-school-street`, двери ? | G05, [x] B02, [x] B03 |
+| `town-school-classroom` Учебный класс | `town-school` | М, [обзор школы](references.md#школа) | Подтверждён кабинет Art. Этаж и число классов ? | У входа в школу лестница и галерея, путь от них к классу и полю ? | [x] B03, [x] B04 |
+| `town-school-field` Футбольное поле | `town-school` | К 3 | Сторона школы в направлении +Z | Подход с улицы или из школы ? | G05, [x] B05 |
+| `town-hall` Мэрия | `town` | К 4, D2–D3 | После `town-hall-junction` по +Z, рядом `town-fire` | Парадная лестница и вход с `town-avenue`, внутренние двери ? | G05, [x] B02, [x] B03 |
+| `town-fire` Пожарная часть | `town` | К 4, D3, Т | За `town-hall`, ближе к `arch-hospital` | Ворота со стороны `town-avenue`, пешеходная дверь и путь наверх ? | G05, [x] B02, [x] B03 |
 
 ### Центр `town` — перекрёсток и дорожные объекты
 
 | ID и место | Родитель | Источник | Положение и соседи | Подход и вход | Этапы |
 | --- | --- | --- | --- | --- | --- |
-| `town-jetts` Jett’s Jungle Nuggets | `town` | К 5, C6, D4, D6, Е | Через `town-street` от фонтана, между `town-motel` и `town-airport-access` | Вход с углового тротуара, примыкает терраса | G05, B02, B03 |
-| `town-jetts-terrace` Терраса | `town-jetts` | C6, D6 | Столики у фасада по `town-street` | С тротуара | B05 |
-| `town-jetts-dining` Зал | `town-jetts` | D6, Е | Столы за окнами у террасы | Через вход ресторана. Связь с кухней ? | B03, B04 |
-| `town-jetts-kitchen` Кухня | `town-jetts` | Е | Зона приготовления и выдачи еды | Вход персонала ? | B03, B04 |
-| `town-grocery` Grocery Store | `town` | К 6, C4, D1, Е | Через `town-avenue` от `town-park`, первый фасад перед `town-avenue-row` | Стеклянные двери на углу `town-cross` | G05, B02, B03 |
-| `town-grocery-aisles` Торговый зал | `town-grocery` | C4, Е | Ряды с продуктами внутри магазина | С углового входа | B03, B04 |
-| `town-grocery-bakery` Прилавок выпечки | `town-grocery-aisles` | C4, Е | У витрин зала | Из торгового зала | B04 |
-| `town-grocery-butcher` Мясной прилавок | `town-grocery-aisles` | Е | В торговом зале, сторона ? | Из торгового зала | B04 |
-| `town-plaza` Haven Plaza | `town` | К 7, C5, D6 | Серый фасад «Площадь убежища» напротив `town-jetts` через проспект, у `town-cross` | Центральные стеклянные двери с тротуара, этажи и дополнительные входы ? | G05, B02, B03 |
+| `town-jetts` Jett’s Jungle Nuggets | `town` | К 5, C6, D4, D6, Е | Через `town-street` от фонтана, между `town-motel` и `town-airport-access` | Вход с углового тротуара, примыкает терраса | G05, [x] B02, [x] B03 |
+| `town-jetts-terrace` Терраса | `town-jetts` | C6, D6 | Столики у фасада по `town-street` | С тротуара | [x] B05 |
+| `town-jetts-dining` Зал | `town-jetts` | D6, Е | Столы за окнами у террасы | Через вход ресторана. Связь с кухней ? | [x] B03, [x] B04 |
+| `town-jetts-kitchen` Кухня | `town-jetts` | Е | Зона приготовления и выдачи еды | Вход персонала ? | [x] B03, [x] B04 |
+| `town-grocery` Grocery Store | `town` | К 6, C4, D1, Е | Через `town-avenue` от `town-park`, первый фасад перед `town-avenue-row` | Стеклянные двери на углу `town-cross` | G05, [x] B02, [x] B03 |
+| `town-grocery-aisles` Торговый зал | `town-grocery` | C4, Е | Ряды с продуктами внутри магазина | С углового входа | [x] B03, [x] B04 |
+| `town-grocery-bakery` Прилавок выпечки | `town-grocery-aisles` | C4, Е | У витрин зала | Из торгового зала | [x] B04 |
+| `town-grocery-butcher` Мясной прилавок | `town-grocery-aisles` | Е | В торговом зале, сторона ? | Из торгового зала | [x] B04 |
+| `town-plaza` Haven Plaza | `town` | К 7, C5, D6 | Серый фасад «Площадь убежища» напротив `town-jetts` через проспект, у `town-cross` | Центральные стеклянные двери с тротуара, этажи и дополнительные входы ? | G05, [x] B02, [x] B03 |
 | `town-plaza-parking` Парковка | `town-plaza` | C5, D6–D7 | Вдоль `town-avenue` за зданием по пути к аэропорту, у `town-plaza-ramp` | Границы площадки и въезд ? | G05, B05 |
-| `town-motel` Мотель | `town` | К 13, C6, D4–D5, М | За `town-jetts` по −X, у `town-bank-junction` и стороны аэропорта | Площадки перед фасадом и наружные лестницы видны. Номера дверей и въезды ? | G05, B02, B03 |
-| `town-motel-rooms` Номера мотеля | `town-motel` | D5 | Двери выходят на фасадные галереи. Количество и планировки ? | Наружные площадки и лестницы, проверить двери и уровни | B03, B04 |
-| `town-rotten-robbie` Rotten Robbie | `town` | К 9, C5, D8–D9 | По `town-street` в сторону тоннеля, напротив `town-greasy-gary` | Въезд с `town-street`, границы съездов ? | G05, B05 |
-| `town-rotten-pumps` Колонки | `town-rotten-robbie` | D9 | Под сине-белым навесом перед `town-food-mart` | С площадки заправки | G05, B05 |
-| `town-food-mart` Food Mart | `town-rotten-robbie` | К 9, D9 | За колонками, на той же площадке | Стеклянные двери под вывеской | B02, B03, B04 |
+| `town-motel` Мотель | `town` | К 13, C6, D4–D5, М | За `town-jetts` по −X, у `town-bank-junction` и стороны аэропорта | Площадки перед фасадом и наружные лестницы видны. Номера дверей и въезды ? | G05, [x] B02, [x] B03 |
+| `town-motel-rooms` Номера мотеля | `town-motel` | D5 | Двери выходят на фасадные галереи. Количество и планировки ? | Наружные площадки и лестницы, проверить двери и уровни | [x] B03, [x] B04 |
+| `town-rotten-robbie` Rotten Robbie | `town` | К 9, C5, D8–D9 | По `town-street` в сторону тоннеля, напротив `town-greasy-gary` | Въезд с `town-street`, границы съездов ? | G05, [x] B05 |
+| `town-rotten-pumps` Колонки | `town-rotten-robbie` | D9 | Под сине-белым навесом перед `town-food-mart` | С площадки заправки | G05, [x] B05 |
+| `town-food-mart` Food Mart | `town-rotten-robbie` | К 9, D9 | За колонками, на той же площадке | Стеклянные двери под вывеской | [x] B02, [x] B03, [x] B04 |
 | `town-stop-rotten` Остановка | `town` | C5, D8–D9 | На тротуаре перед `town-rotten-robbie` | С `town-street` | G05, B05 |
-| `town-greasy-gary` Greasy Gary’s Mechanic | `town` | К 17, D8–D9 | Перед тоннелем, со стороны подъёма `town-garage-junction` | Отдельная стеклянная дверь, ворота со стороны подъёма. Второй заезд и план помещений ? | G05, B02, B03 |
+| `town-greasy-gary` Greasy Gary’s Mechanic | `town` | К 17, D8–D9 | Перед тоннелем, со стороны подъёма `town-garage-junction` | Отдельная стеклянная дверь, ворота со стороны подъёма. Второй заезд и план помещений ? | G05, [x] B02, [x] B03 |
 
 ### Центр `town` — помещения Haven Plaza (7)
 
 | ID и место | Родитель | Источник | Положение и соседи | Подход и вход | Этапы |
 | --- | --- | --- | --- | --- | --- |
-| `town-plaza-food` Фуд-корт | `town-plaza` | К 7, Е | Общая зона у трёх заведений ниже, этаж ? | Внутри ТЦ, маршрут ? | B03, B04 |
-| `town-plaza-pizza` Mo’s Pizza | `town-plaza-food` | Е | Рядом с остальными точками фуд-корта, порядок ? | Стойка в зоне фуд-корта, доступ за стойку ? | B03, B04 |
-| `town-plaza-subs` Sub ’n’ Go | `town-plaza-food` | Е | Рядом с остальными точками фуд-корта, порядок ? | Стойка в зоне фуд-корта, доступ за стойку ? | B03, B04 |
-| `town-plaza-asian-food` Азиатская кухня | `town-plaza-food` | Е | Рядом с остальными точками фуд-корта, вывеска и порядок ? | Стойка в зоне фуд-корта, доступ за стойку ? | B03, B04 |
-| `town-plaza-gym` Тренажёрный зал | `town-plaza` | К 7, D6 | Тренажёры видны за верхним окном справа от центрального фасада | Внутри ТЦ, маршрут ? | B03, B04 |
-| `town-plaza-dance` Танцевальная студия | `town-plaza` | К 7 | Этаж и соседи внутри ТЦ ? | Дверь и маршрут ? | B03, B04 |
-| `town-plaza-news` Brookhaven News HQ | `town-plaza` | К 7 | Этаж и соседи внутри ТЦ ? | Дверь и маршрут ? | B03, B04 |
-| `town-plaza-clothes` Магазин одежды | `town-plaza` | К 7 | Вывеска, этаж и соседи внутри ТЦ ? | Дверь и маршрут ? | B03, B04 |
-| `town-plaza-games` Магазин игр | `town-plaza` | К 7 | Вывеска, этаж и соседи внутри ТЦ ? | Дверь и маршрут ? | B03, B04 |
-| `town-plaza-furniture` Магазин мебели | `town-plaza` | К 7 | Вывеска, этаж и соседи внутри ТЦ ? | Дверь и маршрут ? | B03, B04 |
+| `town-plaza-food` Фуд-корт | `town-plaza` | К 7, Е | Общая зона у трёх заведений ниже, этаж ? | Внутри ТЦ, маршрут ? | [x] B03, [x] B04 |
+| `town-plaza-pizza` Mo’s Pizza | `town-plaza-food` | Е | Рядом с остальными точками фуд-корта, порядок ? | Стойка в зоне фуд-корта, доступ за стойку ? | [x] B03, [x] B04 |
+| `town-plaza-subs` Sub ’n’ Go | `town-plaza-food` | Е | Рядом с остальными точками фуд-корта, порядок ? | Стойка в зоне фуд-корта, доступ за стойку ? | [x] B03, [x] B04 |
+| `town-plaza-asian-food` Азиатская кухня | `town-plaza-food` | Е | Рядом с остальными точками фуд-корта, вывеска и порядок ? | Стойка в зоне фуд-корта, доступ за стойку ? | [x] B03, [x] B04 |
+| `town-plaza-gym` Тренажёрный зал | `town-plaza` | К 7, D6 | Тренажёры видны за верхним окном справа от центрального фасада | Внутри ТЦ, маршрут ? | [x] B03, [x] B04 |
+| `town-plaza-dance` Танцевальная студия | `town-plaza` | К 7 | Этаж и соседи внутри ТЦ ? | Дверь и маршрут ? | [x] B03, [x] B04 |
+| `town-plaza-news` Brookhaven News HQ | `town-plaza` | К 7 | Этаж и соседи внутри ТЦ ? | Дверь и маршрут ? | [x] B03, [x] B04 |
+| `town-plaza-clothes` Магазин одежды | `town-plaza` | К 7 | Вывеска, этаж и соседи внутри ТЦ ? | Дверь и маршрут ? | [x] B03, [x] B04 |
+| `town-plaza-games` Магазин игр | `town-plaza` | К 7 | Вывеска, этаж и соседи внутри ТЦ ? | Дверь и маршрут ? | [x] B03, [x] B04 |
+| `town-plaza-furniture` Магазин мебели | `town-plaza` | К 7 | Вывеска, этаж и соседи внутри ТЦ ? | Дверь и маршрут ? | [x] B03, [x] B04 |
 
 ### Центр `town` — помещения Maple Drive (8)
 
 | ID и место | Родитель | Источник | Положение и соседи | Подход и вход | Этапы |
 | --- | --- | --- | --- | --- | --- |
-| `town-maple-row` Торговый ряд | `town` | К 8, D5 | Вдоль `town-maple-drive` за парком. Банк на углу со стороны мотеля, часть ряда смотрит на школу | С тротуаров Maple Drive, обход и поэтажный порядок ? | G05, B02, B03 |
-| `town-bank` Банк | `town-maple-row` | К 8, D5, М | У `town-bank-junction` через Maple Drive от парка | Остеклённый вход под вывеской. Служебная дверь ? | B02, B03 |
-| `town-bank-vault` Хранилище | `town-bank` | М | Внутри банка, этаж и соседи ? | Маршрут от входа ? | B03, B04 |
-| `town-bank-office` Офис управляющего | `town-bank` | М | Внутри банка, этаж и соседи ? | Маршрут от входа ? | B03, B04 |
-| `town-rockstar` RockStar | `town-maple-row` | К 8 | Магазин одежды в ряду. Этаж и соседние двери ? | Точная дверь с Maple Drive ? | B02, B03, B04 |
-| `town-dentist` Dentist | `town-maple-row` | К 8 | Стоматология в ряду. Этаж и соседи ? | Точная дверь с Maple Drive ? | B02, B03, B04 |
-| `town-post-office` Post Office / Shelter | `town-maple-row` | К 8, М | Рядом с `town-pet-adoption` и `town-brick`. Один внутренний объём для обоих вариантов | Точная дверь и кнопка переключения ? | B02, B03, B04 |
-| `town-starbrooks` Starbrooks Coffee | `town-maple-row` | К 8, Е | За фонтаном, в ряду. Соседние двери ? | Вход с Maple Drive, точная дверь ? | B02, B03, B04 |
-| `town-zerizon` Zerizon / Auto Parts | `town-maple-row` | К 8 | Один объём для двух вариантов. Этаж и соседи ? | Точная дверь и кнопка переключения ? | B02, B03, B04 |
-| `town-library` Библиотека | `town-maple-row` | К 8 | В ряду, этаж и соседи ? | Точная дверь с Maple Drive ? | B02, B03, B04 |
-| `town-pet-adoption` Pet Adoption Center | `town-maple-row` | К 8, М | Рядом с `town-brick`, `town-pet-hospital` и `town-post-office` | Точная дверь с Maple Drive ? | B02, B03, B04 |
-| `town-brick` The Brick / Museum / пустое помещение | `town-maple-row` | К 8, М, Е | Напротив `town-school`, у `town-pet-adoption`. Один объём для трёх вариантов | Точная дверь и кнопка переключения ? | B02, B03, B04 |
-| `town-pet-hospital` Pet Hospital | `town-maple-row` | К 8, М, Е | Под `town-laundromat`, рядом с `town-pet-adoption` | Точная дверь с Maple Drive, расположение зон приёма и операций ? | B02, B03, B04 |
-| `town-laundromat` Laundromat / Los Panchos | `town-maple-row` | К 8, Е | Над `town-pet-hospital` напротив школы. Один объём для двух вариантов | Дверь, лестница и кнопка переключения ? | B02, B03, B04 |
+| `town-maple-row` Торговый ряд | `town` | К 8, D5 | Вдоль `town-maple-drive` за парком. Банк на углу со стороны мотеля, часть ряда смотрит на школу | С тротуаров Maple Drive, обход и поэтажный порядок ? | G05, [x] B02, [x] B03 |
+| `town-bank` Банк | `town-maple-row` | К 8, D5, М | У `town-bank-junction` через Maple Drive от парка | Остеклённый вход под вывеской. Служебная дверь ? | [x] B02, [x] B03 |
+| `town-bank-vault` Хранилище | `town-bank` | М | Внутри банка, этаж и соседи ? | Маршрут от входа ? | [x] B03, [x] B04 |
+| `town-bank-office` Офис управляющего | `town-bank` | М | Внутри банка, этаж и соседи ? | Маршрут от входа ? | [x] B03, [x] B04 |
+| `town-rockstar` RockStar | `town-maple-row` | К 8 | Магазин одежды в ряду. Этаж и соседние двери ? | Точная дверь с Maple Drive ? | [x] B02, [x] B03, [x] B04 |
+| `town-dentist` Dentist | `town-maple-row` | К 8 | Стоматология в ряду. Этаж и соседи ? | Точная дверь с Maple Drive ? | [x] B02, [x] B03, [x] B04 |
+| `town-post-office` Post Office / Shelter | `town-maple-row` | К 8, М | Рядом с `town-pet-adoption` и `town-brick`. Один внутренний объём для обоих вариантов | Точная дверь и кнопка переключения ? | [x] B02, [x] B03, [x] B04 |
+| `town-starbrooks` Starbrooks Coffee | `town-maple-row` | К 8, Е | За фонтаном, в ряду. Соседние двери ? | Вход с Maple Drive, точная дверь ? | [x] B02, [x] B03, [x] B04 |
+| `town-zerizon` Zerizon / Auto Parts | `town-maple-row` | К 8 | Один объём для двух вариантов. Этаж и соседи ? | Точная дверь и кнопка переключения ? | [x] B02, [x] B03, [x] B04 |
+| `town-library` Библиотека | `town-maple-row` | К 8 | В ряду, этаж и соседи ? | Точная дверь с Maple Drive ? | [x] B02, [x] B03, [x] B04 |
+| `town-pet-adoption` Pet Adoption Center | `town-maple-row` | К 8, М | Рядом с `town-brick`, `town-pet-hospital` и `town-post-office` | Точная дверь с Maple Drive ? | [x] B02, [x] B03, [x] B04 |
+| `town-brick` The Brick / Museum / пустое помещение | `town-maple-row` | К 8, М, Е | Напротив `town-school`, у `town-pet-adoption`. Один объём для трёх вариантов | Точная дверь и кнопка переключения ? | [x] B02, [x] B03, [x] B04 |
+| `town-pet-hospital` Pet Hospital | `town-maple-row` | К 8, М, Е | Под `town-laundromat`, рядом с `town-pet-adoption` | Точная дверь с Maple Drive, расположение зон приёма и операций ? | [x] B02, [x] B03, [x] B04 |
+| `town-laundromat` Laundromat / Los Panchos | `town-maple-row` | К 8, Е | Над `town-pet-hospital` напротив школы. Один объём для двух вариантов | Дверь, лестница и кнопка переключения ? | [x] B02, [x] B03, [x] B04 |
 
 ### Центр `town` — помещения Brookhaven Avenue (10)
 
 | ID и место | Родитель | Источник | Положение и соседи | Подход и вход | Этапы |
 | --- | --- | --- | --- | --- | --- |
-| `town-avenue-row` Торговый ряд | `town` | К 10, C4, D1–D2 | Вдоль `town-avenue` по +Z от `town-grocery` до `town-hall-junction` | С тротуара проспекта, связь между этажами ? | G05, B02, B03 |
-| `town-apartments` Brookhaven Apartments | `town-avenue-row` | К 10, C4 | Рядом с `town-grocery`, в начале ряда. Этажи и число квартир ? | Виден вход в ряду, путь к квартирам ? | B02, B03, B04 |
-| `town-club` Club Brooks | `town-avenue-row` | К 10, C4, D1 | Неоновая площадка над частью ряда у `town-salon`. Точные границы помещений ? | Подъём с уровня улицы и двери ? | B02, B03, B04 |
-| `town-salon` Hair & Nails | `town-avenue-row` | К 10, C4 | Фасад с вывеской в части ряда ближе к `town-grocery`, под краем неоновой площадки | Вход с тротуара проспекта | B02, B03, B04 |
-| `town-arcade` Arcade | `town-avenue-row` | К 10, D1–D2 | Перед `town-frank` по +Z, под `town-dessert` | Фасад по проспекту, дверь и лестница наверх ? | B02, B03, B04 |
-| `town-dessert` Ice Cream Shop / Pastry Shop | `town-arcade` | К 10, D2, Е | Над Arcade. Один объём для двух вариантов | Подъём с тротуара или из Arcade и кнопка переключения ? | B03, B04 |
-| `town-frank` Big Frank’s Motors | `town-avenue-row` | К 10, D1–D2, В | Между `town-arcade` и `town-hall-junction` | Остеклённый фасад по проспекту. Вход с улицы, проезд и связь этажей ? | B02, B03 |
+| `town-avenue-row` Торговый ряд | `town` | К 10, C4, D1–D2 | Вдоль `town-avenue` по +Z от `town-grocery` до `town-hall-junction` | С тротуара проспекта, связь между этажами ? | G05, [x] B02, [x] B03 |
+| `town-apartments` Brookhaven Apartments | `town-avenue-row` | К 10, C4 | Рядом с `town-grocery`, в начале ряда. Этажи и число квартир ? | Виден вход в ряду, путь к квартирам ? | [x] B02, [x] B03, [x] B04 |
+| `town-club` Club Brooks | `town-avenue-row` | К 10, C4, D1 | Неоновая площадка над частью ряда у `town-salon`. Точные границы помещений ? | Подъём с уровня улицы и двери ? | [x] B02, [x] B03, [x] B04 |
+| `town-salon` Hair & Nails | `town-avenue-row` | К 10, C4 | Фасад с вывеской в части ряда ближе к `town-grocery`, под краем неоновой площадки | Вход с тротуара проспекта | [x] B02, [x] B03, [x] B04 |
+| `town-arcade` Arcade | `town-avenue-row` | К 10, D1–D2 | Перед `town-frank` по +Z, под `town-dessert` | Фасад по проспекту, дверь и лестница наверх ? | [x] B02, [x] B03, [x] B04 |
+| `town-dessert` Ice Cream Shop / Pastry Shop | `town-arcade` | К 10, D2, Е | Над Arcade. Один объём для двух вариантов | Подъём с тротуара или из Arcade и кнопка переключения ? | [x] B03, [x] B04 |
+| `town-frank` Big Frank’s Motors | `town-avenue-row` | К 10, D1–D2, В | Между `town-arcade` и `town-hall-junction` | Остеклённый фасад по проспекту. Вход с улицы, проезд и связь этажей ? | [x] B02, [x] B03 |
 | `town-frank-pad` Вертолётная площадка | `town-frank` | D2, В | На крыше автосалона, у края видна лестница | Точки посадки и подъём с улицы ? | B05 |
 
 Перечисленные варианты помещений меняются кнопкой внутри и делят ID помещения. Для M03 нужны вид кнопки, оба состояния каждого помещения и все три состояния The Brick. [Описание вариантов](https://www.brookhavenrp.com/guides/brookhaven-map)
@@ -211,7 +213,7 @@
 | `overpass-airport` Надземное сооружение | ? на стыке `town` и `outer-tunnel-airport` | C5, D6–D7 | Над проспектом у `arch-airport` и `town-plaza-ramp` | Наклонный подход напротив терминала. Оба конца и режим доступа ? | G04 |
 | `stop-hospital` Остановка | ? на стыке `town` и `outer-tunnel-hospital` | D3 | Навес у `town-hospital-ambulance` и `overpass-hospital` | С тротуара проспекта | G05, B05 |
 | `stop-airport` Остановка | ? на стыке `airport` и `outer-tunnel-airport` | D7 | Навес с дальней стороны `airport-terminal` | С тротуара проспекта. Точная граница территории ? | G05, B05 |
-| `stables` Brookhaven Stables | `outer-tunnel-hospital` | К 14 | Дальше `arch-hospital` по авеню | Подход со стороны `outer-avenue-hospital`, подъезд и входы ? | G05, B02, B03, B05 |
+| `stables` Brookhaven Stables | `outer-tunnel-hospital` | К 14 | Дальше `arch-hospital` по авеню | Подход со стороны `outer-avenue-hospital`, подъезд и входы ? | G05, [x] B02, [x] B03, [x] B05 |
 | `tunnel-brookhaven-street` Дорожный тоннель | `outer-tunnel-airport` | C5, D8–D9 | В +X от `town-garage-junction`, под склоном за заправкой и мастерской. Точный стык с центром ? | Прямой проезд от `town-street` к `outer-street-tunnel`. Дальний портал и тротуары ? | G03, G04 |
 
 - На схеме острова в пределах `town` не различимы зелёные жилые участки. D8 показывает дом над тоннелем. Нужен вид от `town-garage-junction` наверх с табличками участка и маршрутом подъезда, чтобы определить его зону. `town-apartments` и `town-motel-rooms` требуют поштучного учёта после съёмки.
@@ -223,17 +225,17 @@
 | ID и место | Родитель | Источник | Положение и соседи | Подход и вход | Этапы |
 | --- | --- | --- | --- | --- | --- |
 | `airport` Brookhaven Airport, метки 16/A | Основной остров | К 16/A, М, C6, D6–D7 | Комплекс за `town-jetts` по −Z, рядом `town-motel`, перед `arch-airport` | С `town-airport-access` по Brookhaven Avenue; внешняя граница площадки ? | G02, G05, B07 |
-| `airport-front` Площадка перед терминалом | `airport` | D7 | От тротуара до `airport-terminal`, видна разметка парковочных мест | С тротуара, съезды и контур ? | G05, B05 |
-| `airport-terminal` Терминал | `airport` | К 16/A, М, C6, D6–D7 | Фасад вдоль авеню, рядом `airport-front` и `airport-tower` | Стеклянные двери по фасаду с синей табличкой. Число входов и этажей ? | G05, B02, B03 |
-| `airport-check-in` Стойка регистрации | `airport-terminal` | М | Внутри терминала. Этаж и положение относительно входа ? | Маршрут от двери и сторона стойки для персонала ? | B03, B04 |
-| `airport-security` Досмотр со сканером | `airport-terminal` | М | Связь со стойкой и выходом на посадку ? | Маршрут через зону досмотра ? | B03, B04 |
-| `airport-gate` Выход на посадку | `airport-terminal` | М | Связь `airport-terminal` с самолётом. Точный этаж и расположение ? | Дверь и способ выхода к борту ? | B03, B04 |
-| `airport-tower` Диспетчерская вышка | `airport` | М, D6 | Видна над терминалом | Вход, лестница или лифт и рабочее помещение ? | G05, B02, B03 |
-| `airport-hangar` Ангар | `airport` | М | Нижняя часть комплекса. Положение по отношению к терминалу и площадке ? | Вход в ангар и выезд техники ? | G05, B02, B03 |
-| `airport-apron` Площадка самолёта | `airport` | К 16/A | Мощёная территория у самолёта. Контур, рулёжные дорожки и наличие отдельной полосы ? | Связь с ангаром, выходом на посадку и внешним проездом ? | G05, B05 |
-| `airport-plane` Пассажирский самолёт | `airport-apron` | К 16/A, М | На территории аэропорта, соседство с `airport-gate` по маршруту посадки | Посадка возможна, точка двери и связь с терминалом ? | B02, B03 |
-| `airport-plane-cabin` Пассажирский салон | `airport-plane` | М | Места в салоне, рядом с задней кухней | С борта, число рядов, проходы и дверь ? | B03, B04 |
-| `airport-plane-galley` Кухня | `airport-plane` | М | В хвостовой части, за `airport-plane-cabin` | Из салона. Двери и оборудование ? | B03, B04 |
+| `airport-front` Площадка перед терминалом | `airport` | D7 | От тротуара до `airport-terminal`, видна разметка парковочных мест | С тротуара, съезды и контур ? | G05, [x] B05 |
+| `airport-terminal` Терминал | `airport` | К 16/A, М, C6, D6–D7 | Фасад вдоль авеню, рядом `airport-front` и `airport-tower` | Стеклянные двери по фасаду с синей табличкой. Число входов и этажей ? | G05, [x] B02, [x] B03 |
+| `airport-check-in` Стойка регистрации | `airport-terminal` | М | Внутри терминала. Этаж и положение относительно входа ? | Маршрут от двери и сторона стойки для персонала ? | [x] B03, [x] B04 |
+| `airport-security` Досмотр со сканером | `airport-terminal` | М | Связь со стойкой и выходом на посадку ? | Маршрут через зону досмотра ? | [x] B03, [x] B04 |
+| `airport-gate` Выход на посадку | `airport-terminal` | М | Связь `airport-terminal` с самолётом. Точный этаж и расположение ? | Дверь и способ выхода к борту ? | [x] B03, [x] B04 |
+| `airport-tower` Диспетчерская вышка | `airport` | М, D6 | Видна над терминалом | Вход, лестница или лифт и рабочее помещение ? | G05, [x] B02, [x] B03 |
+| `airport-hangar` Ангар | `airport` | М | Нижняя часть комплекса. Положение по отношению к терминалу и площадке ? | Вход в ангар и выезд техники ? | G05, [x] B02, [x] B03 |
+| `airport-apron` Площадка самолёта | `airport` | К 16/A | Мощёная территория у самолёта. Контур, рулёжные дорожки и наличие отдельной полосы ? | Связь с ангаром, выходом на посадку и внешним проездом ? | G05, [x] B05 |
+| `airport-plane` Пассажирский самолёт | `airport-apron` | К 16/A, М | На территории аэропорта, соседство с `airport-gate` по маршруту посадки | Посадка возможна, точка двери и связь с терминалом ? | [x] B02, [x] B03 |
+| `airport-plane-cabin` Пассажирский салон | `airport-plane` | М | Места в салоне, рядом с задней кухней | С борта, число рядов, проходы и дверь ? | [x] B03, [x] B04 |
+| `airport-plane-galley` Кухня | `airport-plane` | М | В хвостовой части, за `airport-plane-cabin` | Из салона. Двери и оборудование ? | [x] B03, [x] B04 |
 
 Нужны вид сверху с терминалом, ангаром, самолётом и всей размеченной площадкой, а также проход пешком от тротуара через регистрацию и досмотр на борт и обратно. Отдельно проверить подъезд автомобиля, путь в ангар и вышку, число этажей и проходимость `overpass-airport`. Для привязки `stop-airport` нужен кадр границы площадки и тротуара. Жилые участки на территории аэропорта по доступным видам не различимы.
 
@@ -284,8 +286,8 @@
 | `shore-rise-hospital` Берег со стороны подъёма и больницы | `outer-rise-hospital` | К | Дуга по верхней и правой кромке от `mountain` к `shore-tunnel-hospital` | Верх схемы обрезан. Точки подхода ? | G01, G02 |
 | `shore-tunnel-airport` Берег со стороны тоннеля и аэропорта | `outer-tunnel-airport` | К E, A2 | Побережье по левому и нижнему краям в стороне `woods` | Тропы вдоль воды видны на A2, соответствие этому отрезку ? | G01, G02 |
 | `shore-tunnel-hospital` Берег со стороны тоннеля и больницы | `outer-tunnel-hospital` | К F | По правому краю около `u ≈ 560` и в сторону нижней кромки, у `shore-pier` и `beach` | Спуски с края основного острова и связь дорожек ? | G01, G02 |
-| `beach` Пляж, метка F | `outer-tunnel-hospital` | К F | Метка `(560, 412)` на `shore-tunnel-hospital`, ниже `shore-pier` | Точный контур песка и входы с суши ? | G02, B05 |
-| `shore-pier` Пирс | `outer-tunnel-hospital` | К | У правого берега около `(540, 310)`, рядом `pier-road` и `sea-channel` | Подход по `pier-road`; возможность спуска на воду и посадки в транспорт ? | G05, B05 |
+| `beach` Пляж, метка F | `outer-tunnel-hospital` | К F | Метка `(560, 412)` на `shore-tunnel-hospital`, ниже `shore-pier` | Точный контур песка и входы с суши ? | G02, [x] B05 |
+| `shore-pier` Пирс | `outer-tunnel-hospital` | К | У правого берега около `(540, 310)`, рядом `pier-road` и `sea-channel` | Подход по `pier-road`; возможность спуска на воду и посадки в транспорт ? | G05, [x] B05 |
 | `rise-courts` Четыре тёмные площадки | `outer-rise-airport` | К | Квадрат 2 × 2 около `(210, 123)`, с внешней стороны `ring-rise-airport` | На схеме видны промежутки с проездами. Назначение и связь с кольцом ? | G05, M03 |
 | `rise-court-top-left` Верхняя левая площадка | `rise-courts` | К | Слева от `rise-court-top-right`, выше `rise-court-bottom-left` | Видимый внутренний проезд, вход и назначение ? | M03 |
 | `rise-court-top-right` Верхняя правая площадка | `rise-courts` | К | Справа от `rise-court-top-left`, выше `rise-court-bottom-right` | Видимый внутренний проезд, вход и назначение ? | M03 |
@@ -302,7 +304,7 @@ A1 отдельно показывает развилку у арки и про�
 | [x] | `double` | Из холла налево в комнату и направо на лестницу. Из верхнего холла два отдельных прохода |
 | [x] | `garage` | Одноэтажная жилая часть, справа открытый гараж. Фургон заезжает целиком и выезжает задним ходом, остаётся проход к фасаду |
 
-Геометрия комнат проектная, окна декоративные. На каждом шаблоне проверены независимость входных дверей двух экземпляров и путь через комнаты без мебели. Размещение по адресам, наполнение и повторная проверка проходов с мебелью относятся к B02–B04.
+Геометрия комнат проектная, окна декоративные. Во всех 22 домах есть стол с книгой и кружкой, шкаф с ящиком, кресло и кровать. В двухэтажном доме спальня и кресло наверху. Для каждого шаблона проверены проходы с мебелью, действия и возвращение на улицу. В гараж по-прежнему помещается фургон.
 
 ### Окраины — жилые участки и кандидаты
 
@@ -312,28 +314,28 @@ A1 отдельно показывает развилку у арки и про�
 
 | ID и место | Родитель | Источник | Положение и соседи | Подход и вход | Этапы |
 | --- | --- | --- | --- | --- | --- |
-| `lake-plot` Участок у озера, метка B | `outer-rise-hospital` | К B | `(317, 105)`, у `lake`, за верхним отрезком кольца | Привязка к `plot-roads-rise-hospital`, съезд и границы ? | [x] G05, [x] B02 `double`, [ ] B03, [ ] B04 |
-| `woods-plot` Участок в лесу, метка E | `outer-tunnel-airport` | К E | `(45, 430)`, у `woods` и `shore-tunnel-airport` | Привязка к `plot-roads-tunnel-airport`, съезд и границы ? | [x] G05, [x] B02 `garage`, [ ] B03, [ ] B04 |
-| `plot-01` Кандидат | `outer-rise-airport` | К | `(80, 48)`, левее `plot-02` | Группа `plot-roads-rise-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `double`, [ ] B03, [ ] B04 |
-| `plot-02` Кандидат | `outer-rise-airport` | К | `(151, 62)`, выше `plot-03` | Группа `plot-roads-rise-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `garage`, [ ] B03, [ ] B04 |
-| `plot-03` Кандидат | `outer-rise-airport` | К | `(150, 108)`, между `plot-02` и верхним краем кольца | Группа `plot-roads-rise-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `double`, [ ] B03, [ ] B04 |
-| `plot-04` Кандидат | `outer-rise-airport` | К | `(210, 11)`, у верхней границы схемы, левее `outer-street-rise` | Группа `plot-roads-rise-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `single`, [ ] B03, [ ] B04 |
-| `plot-05` Кандидат | `outer-rise-airport` | К | `(49, 153)`, с внешней стороны `ring-airport-rise`, выше `plot-07` | Группа `plot-roads-rise-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `garage`, [ ] B03, [ ] B04 |
-| `plot-06` Кандидат | `outer-rise-airport` | К | `(100, 178)`, между `plot-05` и `ring-airport-rise` по оси u, выше `plot-08` | Группа `plot-roads-rise-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `single`, [ ] B03, [ ] B04 |
-| `plot-07` Кандидат | `outer-rise-airport` | К | `(47, 235)`, близко к стыку с `outer-tunnel-airport`, ниже `plot-05` | Группа `plot-roads-rise-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `double`, [ ] B03, [ ] B04 |
-| `plot-08` Кандидат | `outer-rise-airport` | К | `(100, 207)`, левее `ring-airport-rise`, ниже `plot-06` | Группа `plot-roads-rise-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `single`, [ ] B03, [ ] B04 |
-| `plot-09` Кандидат | `outer-tunnel-airport` | К | `(54, 300)`, между `shore-tunnel-airport` и `ring-airport-tunnel` | Группа `plot-roads-tunnel-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `garage`, [ ] B03, [ ] B04 |
-| `plot-10` Кандидат | `outer-tunnel-airport` | К | `(154, 355)`, внутри кольца у его левого нижнего угла | Примыкание к кольцу или внутренний подъезд ? | [ ] M03, [x] G05, [x] B02 `double`, [ ] B03, [ ] B04 |
-| `plot-11` Кандидат | `outer-tunnel-airport` | К | `(239, 455)`, ниже кольца, левее `outer-street-tunnel` | Группа `plot-roads-tunnel-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `garage`, [ ] B03, [ ] B04 |
-| `plot-12` Кандидат | `outer-tunnel-airport` | К | `(232, 510)`, у нижней кромки, ниже `plot-11` | Группа `plot-roads-tunnel-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `single`, [ ] B03, [ ] B04 |
-| `plot-13` Кандидат | `outer-tunnel-hospital` | К | `(326, 510)`, у нижней кромки, правее `outer-street-tunnel` | Группа `plot-roads-tunnel-hospital`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `double`, [ ] B03, [ ] B04 |
-| `plot-14` Кандидат | `outer-tunnel-hospital` | К | `(382, 448)`, между `ring-tunnel-hospital` и нижней кромкой | Группа `plot-roads-tunnel-hospital`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `garage`, [ ] B03, [ ] B04 |
-| `plot-15` Кандидат | `outer-tunnel-hospital` | К | `(454, 383)`, справа от `ring-hospital-tunnel`, левее `plot-17` | Группа `plot-roads-tunnel-hospital`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `double`, [ ] B03, [ ] B04 |
-| `plot-16` Кандидат | `outer-tunnel-hospital` | К | `(505, 353)`, ниже `pier-road` и выше `plot-17` | Группа `plot-roads-tunnel-hospital`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `garage`, [ ] B03, [ ] B04 |
-| `plot-17` Кандидат | `outer-tunnel-hospital` | К | `(505, 392)`, между `plot-15` и `shore-tunnel-hospital` | Группа `plot-roads-tunnel-hospital`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `single`, [ ] B03, [ ] B04 |
-| `plot-18` Кандидат | `outer-tunnel-hospital` | К | `(535, 366)`, правее `plot-16`, у побережья | Группа `plot-roads-tunnel-hospital`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `double`, [ ] B03, [ ] B04 |
-| `plot-19` Кандидат | `outer-tunnel-hospital` | К | `(518, 460)`, ниже `plot-17` и метки пляжа F | Группа `plot-roads-tunnel-hospital`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `single`, [ ] B03, [ ] B04 |
-| `plot-20` Кандидат | `outer-rise-hospital` | К | `(540, 92)`, правее `mountain`, в сторону побережья | Группа `plot-roads-rise-hospital`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `single`, [ ] B03, [ ] B04 |
+| `lake-plot` Участок у озера, метка B | `outer-rise-hospital` | К B | `(317, 105)`, у `lake`, за верхним отрезком кольца | Привязка к `plot-roads-rise-hospital`, съезд и границы ? | [x] G05, [x] B02 `double`, [x] B03, [x] B04 |
+| `woods-plot` Участок в лесу, метка E | `outer-tunnel-airport` | К E | `(45, 430)`, у `woods` и `shore-tunnel-airport` | Привязка к `plot-roads-tunnel-airport`, съезд и границы ? | [x] G05, [x] B02 `garage`, [x] B03, [x] B04 |
+| `plot-01` Кандидат | `outer-rise-airport` | К | `(80, 48)`, левее `plot-02` | Группа `plot-roads-rise-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `double`, [x] B03, [x] B04 |
+| `plot-02` Кандидат | `outer-rise-airport` | К | `(151, 62)`, выше `plot-03` | Группа `plot-roads-rise-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `garage`, [x] B03, [x] B04 |
+| `plot-03` Кандидат | `outer-rise-airport` | К | `(150, 108)`, между `plot-02` и верхним краем кольца | Группа `plot-roads-rise-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `double`, [x] B03, [x] B04 |
+| `plot-04` Кандидат | `outer-rise-airport` | К | `(210, 11)`, у верхней границы схемы, левее `outer-street-rise` | Группа `plot-roads-rise-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `single`, [x] B03, [x] B04 |
+| `plot-05` Кандидат | `outer-rise-airport` | К | `(49, 153)`, с внешней стороны `ring-airport-rise`, выше `plot-07` | Группа `plot-roads-rise-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `garage`, [x] B03, [x] B04 |
+| `plot-06` Кандидат | `outer-rise-airport` | К | `(100, 178)`, между `plot-05` и `ring-airport-rise` по оси u, выше `plot-08` | Группа `plot-roads-rise-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `single`, [x] B03, [x] B04 |
+| `plot-07` Кандидат | `outer-rise-airport` | К | `(47, 235)`, близко к стыку с `outer-tunnel-airport`, ниже `plot-05` | Группа `plot-roads-rise-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `double`, [x] B03, [x] B04 |
+| `plot-08` Кандидат | `outer-rise-airport` | К | `(100, 207)`, левее `ring-airport-rise`, ниже `plot-06` | Группа `plot-roads-rise-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `single`, [x] B03, [x] B04 |
+| `plot-09` Кандидат | `outer-tunnel-airport` | К | `(54, 300)`, между `shore-tunnel-airport` и `ring-airport-tunnel` | Группа `plot-roads-tunnel-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `garage`, [x] B03, [x] B04 |
+| `plot-10` Кандидат | `outer-tunnel-airport` | К | `(154, 355)`, внутри кольца у его левого нижнего угла | Примыкание к кольцу или внутренний подъезд ? | [ ] M03, [x] G05, [x] B02 `double`, [x] B03, [x] B04 |
+| `plot-11` Кандидат | `outer-tunnel-airport` | К | `(239, 455)`, ниже кольца, левее `outer-street-tunnel` | Группа `plot-roads-tunnel-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `garage`, [x] B03, [x] B04 |
+| `plot-12` Кандидат | `outer-tunnel-airport` | К | `(232, 510)`, у нижней кромки, ниже `plot-11` | Группа `plot-roads-tunnel-airport`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `single`, [x] B03, [x] B04 |
+| `plot-13` Кандидат | `outer-tunnel-hospital` | К | `(326, 510)`, у нижней кромки, правее `outer-street-tunnel` | Группа `plot-roads-tunnel-hospital`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `double`, [x] B03, [x] B04 |
+| `plot-14` Кандидат | `outer-tunnel-hospital` | К | `(382, 448)`, между `ring-tunnel-hospital` и нижней кромкой | Группа `plot-roads-tunnel-hospital`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `garage`, [x] B03, [x] B04 |
+| `plot-15` Кандидат | `outer-tunnel-hospital` | К | `(454, 383)`, справа от `ring-hospital-tunnel`, левее `plot-17` | Группа `plot-roads-tunnel-hospital`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `double`, [x] B03, [x] B04 |
+| `plot-16` Кандидат | `outer-tunnel-hospital` | К | `(505, 353)`, ниже `pier-road` и выше `plot-17` | Группа `plot-roads-tunnel-hospital`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `garage`, [x] B03, [x] B04 |
+| `plot-17` Кандидат | `outer-tunnel-hospital` | К | `(505, 392)`, между `plot-15` и `shore-tunnel-hospital` | Группа `plot-roads-tunnel-hospital`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `single`, [x] B03, [x] B04 |
+| `plot-18` Кандидат | `outer-tunnel-hospital` | К | `(535, 366)`, правее `plot-16`, у побережья | Группа `plot-roads-tunnel-hospital`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `double`, [x] B03, [x] B04 |
+| `plot-19` Кандидат | `outer-tunnel-hospital` | К | `(518, 460)`, ниже `plot-17` и метки пляжа F | Группа `plot-roads-tunnel-hospital`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `single`, [x] B03, [x] B04 |
+| `plot-20` Кандидат | `outer-rise-hospital` | К | `(540, 92)`, правее `mountain`, в сторону побережья | Группа `plot-roads-rise-hospital`, точный подъезд ? | [ ] M03, [x] G05, [x] B02 `single`, [x] B03, [x] B04 |
 
 Для сверки жилых участков нужен непрерывный маршрут от кольца к каждой табличке и обратно. Для спорных пятен нужен также вид сверху, на котором различимы границы участков. Снимок A2 показывает типы площадок и дорожек, а H1–H8 дают пример дома и помещений. Привязка этих кадров к конкретным ID неизвестна. [Каталог референсов](references.md)
 
@@ -396,7 +398,21 @@ A1 отдельно показывает развилку у арки и про�
 | [x] `outer-tunnel-hospital` | Конюшни, выгул, пирс, `plot-13`–`plot-19` |
 | `islet`, `sea` | Для G05 пока нет подтверждённых построек. Выход с пирса и берег проверены в G06. Вопрос о застройке малого острова открыт в M03 |
 
-У жилых адресов проверен путь от конца подъезда через дверь до холла и обратно. Временные объёмы общественных зданий не закрывают B02–B04. Проверка интерьеров, скрытых маршрутов и полноты реестра выполняется отдельно.
+У жилых адресов проверен путь от конца подъезда через дверь до холла и обратно.
+
+#### Реализация B02–B05
+
+У 30 общественных зданий есть фасады и открывающиеся пешеходные двери. Пять въездов оставлены свободными. Внутри 123 помещения, включая холлы и лестничные площадки. Для каждого здания проверены маршруты через открытые двери с учётом мебели. Все эти планировки предварительные.
+
+| Место | Как пройти в игровой версии | Что осталось сверить |
+| --- | --- | --- |
+| Больница | На первом этаже приёмная, неотложная помощь и смотровая. Палаты и пост медсестры наверху | Порядок отделений, третий этаж, подъём на крышу |
+| Школа | Из холла в класс рисования, кабинет естествознания и спортзал. Наверху галерея, учебный класс, учительская и столовая | Выход из зала на поле. Сейчас к воротам можно пройти вокруг здания |
+| Торговые ряды | Через салон в клуб, через игровой зал в кафе, через ветклинику в прачечную | Точные лестницы, вывески и расположение витрин |
+| Haven Plaza | Внизу магазины и студия новостей. Наверху три точки фуд-корта, тренажёрный зал и танцевальная студия | Порядок помещений и связи с парковкой |
+| Жильё в центре | В мотеле по четыре номера на двух этажах. В апартаментах по две квартиры на этаж | Реальные номера и наружные галереи |
+| Аэропорт | От регистрации через досмотр в зал посадки, через дверь «К самолёту» на перрон, по трапу в салон. В четырёх рядах восемь кресел. На кухне в хвосте можно взять кружку. В диспетчерскую ведут лестницы внутри вышки | Форма перрона, расположение выходов, трапа и кресел |
+| Открытые площадки | На террасе Jett’s четыре стула под зонтами, у школьного поля двое ворот. На пляж ведёт настил. На пирсе, у терминала и площадок можно сесть. У загона два прохода | Назначение четырёх площадок на подъёме, точная линия берега и оформление пирса |
 
 ### Контрольные маршруты M04
 

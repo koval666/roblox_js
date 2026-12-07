@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { blockBuildings, blockGround, blockPlane, blockShelters, blockSurfaces, blockWalls } from './blocks';
+import { blockBuildings, blockGround, blockPlane, blockShelters, blockSurfaces, blockWalls, cafeSeats } from './blocks';
+import { startRest, endRest } from './rest';
+import { findInteraction } from './interaction';
 import { movePlayer, segmentFraction } from './collision';
 import { islandSpawn, islandSurface } from './island';
 import { roadNodes, roadSurfaces, type RoadRect } from './roads';
@@ -18,6 +20,17 @@ function overlaps(a: RoadRect, b: RoadRect) {
 }
 
 describe('черновая застройка острова', () => {
+  it('на террасе можно занять каждый стул и выйти сбоку от столика', () => {
+    expect(cafeSeats).toHaveLength(4);
+    for (const seat of cafeSeats) {
+      const player = { x: seat.x, y: 0, z: seat.z + 1.6, yaw: Math.PI };
+      expect(findInteraction(player, cafeSeats, blockWalls)).toBe(seat);
+      startRest(player, seat);
+      expect(endRest(player, seat, blockWalls)).toBe(true);
+      expect(Math.abs(player.z - seat.z)).toBeGreaterThan(1);
+    }
+  });
+
   it('держит здания, площадки и опоры в стороне от проезжей части', () => {
     const { asphalt, yellow, white } = roadSurfaces();
     const road = [...asphalt, ...yellow, ...white];

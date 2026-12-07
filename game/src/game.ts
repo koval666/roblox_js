@@ -2,13 +2,19 @@ import { playerHeight, playerRadius, segmentFraction, supportHeight, walk } from
 import { createRestPlaces, startRest, endRest, type RestPlace } from './rest';
 import { createCarrySet, toggleCarry, type CarryItem } from './carry';
 import { createCabinets, toggleCabinet, updateCabinets } from './cabinets';
+import { createFurnishings } from './furnishings';
 import { loadMap, type GameMap } from './map';
 import { islandSpawn, islandWalls } from './island';
 import { terrainSlopes, terrainWalls } from './terrain';
 import { garageParts, homePartitions, residentialHomes } from './homes';
 import { plots } from './roads';
 import { parkSeats, parkWalls } from './park';
-import { blockWalls } from './blocks';
+import { blockWalls, cafeSeats } from './blocks';
+import { outdoorSeats, outdoorWalls } from './outdoors';
+import { createPlaneDoor, createPlaneGalley, planeSeats } from './plane';
+import { createPublicDoors } from './publicDoors';
+import { publicInteriorWalls } from './publicRooms';
+import { createPublicFurniture } from './publicFurniture';
 import { junctionWalls } from './junctions';
 import { findInteraction } from './interaction';
 import { createDoor, toggleDoor, updateDoor } from './doors';
@@ -34,9 +40,11 @@ export function createWorld(location: 'street' | 'island' = 'street') {
     return [...houseWalls(object), ...homePartitions(object), ...garageParts(object),
       houseFloor(object), houseCeiling(object), ...slabs, ...steps, ...rails];
   });
-  if (island) walls.push(...islandWalls, ...terrainWalls, ...parkWalls, ...blockWalls, ...junctionWalls);
+  if (island) walls.push(...islandWalls, ...terrainWalls, ...parkWalls, ...blockWalls,
+    ...publicInteriorWalls, ...junctionWalls, ...outdoorWalls);
   const houses = map.objects.filter(object => object.type === 'house');
   const doors = houses.map(createDoor);
+  if (island) doors.push(...createPublicDoors(), createPlaneDoor());
   const vehicles = createVehicles();
   if (island) {
     vehicles.forEach((car, i) => {
@@ -58,17 +66,27 @@ export function createWorld(location: 'street' | 'island' = 'street') {
   });
   const places = houses.filter(h => h.id === 'peach').flatMap(createRestPlaces);
   const tables = houses.filter(h => h.id === 'peach').map(createCarrySet);
+  if (island) tables.push(createPlaneGalley());
   const cabinets = houses.filter(h => h.id === 'mint').flatMap(createCabinets);
   walls.push(...[...doors, ...places, ...cabinets, ...vehicles].map(item => item.collider), ...tables.map(set => set.table));
+  const furnished = houses.filter(house => house.layout).map(createFurnishings);
+  const publicFurnished = island ? createPublicFurniture() : [];
+  for (const home of [...furnished, ...publicFurnished]) {
+    places.push(...home.places);
+    tables.push(...home.tables);
+    cabinets.push(...home.cabinets);
+    walls.push(...home.colliders);
+  }
+  const fixedSeats = island ? [...parkSeats, ...cafeSeats, ...outdoorSeats, ...planeSeats] : [];
   return {
     location,
     map,
     doors,
     switches,
-    places, tables, cabinets, vehicles,
+    places, tables, cabinets, vehicles, furnished, publicFurnished,
     driving: undefined as Vehicle | undefined,
     exitBlocked: false,
-    targets: [...doors, ...switches, ...places, ...(island ? parkSeats : []), ...vehicles,
+    targets: [...doors, ...switches, ...places, ...fixedSeats, ...vehicles,
       ...tables.flatMap(t => t.items), ...cabinets.flatMap(c => c.targets)],
     walls,
     surfaces: walls.filter(wall => wall.surface),

@@ -20,7 +20,7 @@ const blue = '#32A1C9';
 const red = '#CC6152';
 const grass = '#72A958';
 
-function geometry() {
+export function geometry() {
   const parts: VertexData[] = [];
   function add(data: VertexData, hex: string) {
     const color = Color4.FromHexString(hex + 'FF').asArray();

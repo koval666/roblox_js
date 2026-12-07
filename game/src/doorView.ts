@@ -1,7 +1,10 @@
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
+import { Matrix } from '@babylonjs/core/Maths/math.vector';
+import { CreateBox, CreateBoxVertexData } from '@babylonjs/core/Meshes/Builders/boxBuilder';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import type { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Door } from './doors';
 
@@ -16,11 +19,17 @@ export function buildDoors(scene: Scene, doors: readonly Door[]): () => void {
   const glass = material('door-frosted-glass', Color3.FromHexString('#78989F'));
   const handle = material('door-brass', Color3.FromHexString('#BC9A5A'));
   handle.specularColor = Color3.FromHexString('#D2BB90').scale(0.32);
+  let publicPaint: StandardMaterial | undefined;
 
   const leaves = doors.map(door => {
     const { width, height, depth } = door.collider;
     const name = `${door.id}-door`;
     const leaf = new TransformNode(name, scene);
+    if (door.finish) {
+      publicPaint ??= material('public-door-paint', Color3.White());
+      buildPublicLeaf(scene, leaf, door, publicPaint);
+      return { leaf, door };
+    }
     const paint = Color3.FromHexString(door.color);
     const base = material(`${name}-paint`, paint.scale(0.47));
     const trim = material(`${name}-trim`, paint.scale(0.66));
@@ -70,4 +79,38 @@ export function buildDoors(scene: Scene, doors: readonly Door[]): () => void {
 
   sync();
   return sync;
+}
+
+function buildPublicLeaf(scene: Scene, leaf: TransformNode, door: Door, material: StandardMaterial) {
+  const { width, height, depth } = door.collider;
+  const frame = Color3.FromHexString('#304556');
+  const panel = door.finish === 'service' ? Color3.FromHexString(door.color).scale(0.82)
+    : Color3.FromHexString('#79ADB6');
+  const metal = Color3.FromHexString('#E4EEF0');
+  const rail = 0.1;
+  const parts: VertexData[] = [];
+
+  function box(color: Color3, x: number, y: number, z: number,
+    width: number, height: number, depth: number) {
+    const data = CreateBoxVertexData({ width, height, depth });
+    data.transform(Matrix.Translation(x, y, z));
+    const rgba = [...color.asArray(), 1];
+    data.colors = Array.from({ length: data.positions!.length / 3 }, () => rgba).flat();
+    parts.push(data);
+  }
+
+  box(panel, 0, height / 2, 0, width, height, depth * 0.65);
+  const latchX = (width / 2 - 0.21) * (door.hingeSide === 'left' ? 1 : -1);
+  for (const side of [-1, 1]) {
+    box(frame, side * (width - rail) / 2, height / 2, 0, rail, height, depth);
+    box(frame, 0, (height + side * (height - rail)) / 2, 0, width - 2 * rail, rail, depth);
+    box(metal, latchX, height * 0.5, side * depth / 2, 0.045, 0.31, 0.065);
+  }
+  box(frame, 0, height * 0.23, 0, width - 2 * rail, rail, depth);
+
+  const mesh = new Mesh(`${leaf.name}-panel`, scene);
+  parts[0].merge(parts.slice(1)).applyToMesh(mesh);
+  mesh.parent = leaf;
+  mesh.material = material;
+  mesh.isPickable = false;
 }

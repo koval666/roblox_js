@@ -6,7 +6,9 @@ import type { WallBox } from './structures';
 export interface Door extends InteractionTarget {
   readonly kind: 'door';
   readonly hinge: Readonly<Pose>;
+  readonly hingeSide: 'left' | 'right';
   readonly color: string;
+  readonly finish?: 'storefront' | 'service';
   readonly collider: WallBox;
   isOpen: boolean;
   progress: number;
@@ -18,25 +20,34 @@ const duration = 0.42;
 
 export function createDoor(house: House): Door {
   const target = doorTarget(house);
-  const depth = Math.min(0.1, house.wallThickness * 0.55, house.doorWidth * 0.08);
-  const width = house.doorWidth - depth - 0.04 * house.doorWidth;
+  return createDoorLeaf({ ...target, y: house.y, yaw: house.yaw },
+    house.doorWidth, house.doorHeight, house.wallThickness, house.color);
+}
+
+export function createDoorLeaf(
+  opening: Pose & { id: string }, openingWidth: number, openingHeight: number, wallThickness: number,
+  color: string, finish?: Door['finish'], hingeSide: Door['hingeSide'] = 'left',
+): Door {
+  const { id, x, y, z, yaw } = opening;
+  const depth = Math.min(0.1, wallThickness * 0.55, openingWidth * 0.08);
+  const width = openingWidth * 0.96 - depth;
+  const halfSpan = hingeSide === 'left' ? width / 2 : -width / 2;
   const hinge = {
-    x: target.x - width / 2 * Math.cos(house.yaw),
-    y: house.y + Math.min(0.025, house.doorHeight * 0.01),
-    z: target.z + width / 2 * Math.sin(house.yaw),
-    yaw: house.yaw,
+    x: x - halfSpan * Math.cos(yaw),
+    y: y + Math.min(0.025, openingHeight * 0.01),
+    z: z + halfSpan * Math.sin(yaw),
+    yaw,
   };
   return {
-    ...target, kind: 'door', hinge, color: house.color, isOpen: false, progress: 0,
+    id, x, y: y + openingHeight / 2, z, kind: 'door', hinge, hingeSide, color, finish, isOpen: false, progress: 0,
     collider: {
-      x: target.x, y: hinge.y, z: target.z, yaw: hinge.yaw,
-      width, height: house.doorHeight - 2 * (hinge.y - house.y), depth,
+      x, y: hinge.y, z, yaw, width, height: openingHeight - 2 * (hinge.y - y), depth,
     },
   };
 }
 
 function sweepsThroughPlayer(door: Door, player: PlayerPosition, progress: number) {
-  const { collider, hinge } = door;
+  const { collider, hinge, hingeSide } = door;
   if (player.y >= collider.y + collider.height || player.y + playerHeight <= collider.y) return false;
 
   // В системе створки игрок описывает дугу с центром в петле. Проверяем её
@@ -45,7 +56,7 @@ function sweepsThroughPlayer(door: Door, player: PlayerPosition, progress: numbe
   const sin = Math.sin(collider.yaw);
   const dx = player.x - hinge.x;
   const dz = player.z - hinge.z;
-  const x = dx * cos - dz * sin;
+  const x = (dx * cos - dz * sin) * (hingeSide === 'left' ? 1 : -1);
   const z = dx * sin + dz * cos;
   const turn = (progress - door.progress) * swing;
   const minX = -playerRadius;
@@ -97,8 +108,9 @@ export function updateDoor(door: Door, player: PlayerPosition, seconds: number):
   }
 
   door.progress = progress;
-  const { collider, hinge } = door;
-  collider.yaw = hinge.yaw + swing * progress;
-  collider.x = hinge.x + collider.width / 2 * Math.cos(collider.yaw);
-  collider.z = hinge.z - collider.width / 2 * Math.sin(collider.yaw);
+  const { collider, hinge, hingeSide } = door;
+  const direction = hingeSide === 'left' ? 1 : -1;
+  collider.yaw = hinge.yaw + direction * swing * progress;
+  collider.x = hinge.x + direction * collider.width / 2 * Math.cos(collider.yaw);
+  collider.z = hinge.z - direction * collider.width / 2 * Math.sin(collider.yaw);
 }
