@@ -68,14 +68,16 @@ function building(id: string, label: string, color: string, x: number, z: number
   return { ...pose, id, label, color, width, height, depth, entrances, rearEntrance, walls };
 }
 
+const school = building('town-school', 'Городская школа', '#D8A76C', -25, 72, 31, 14, 7.4, south,
+  [['main', 0, 3.5, 3.0]], ['field-exit', 7.5, 2.3, 2.8]);
+
 // Границы и размеры — проектная разметка G05. Локальная ось −Z смотрит на улицу.
 export const blockBuildings: readonly BlockBuilding[] = [
   building('town-police', 'Полиция', '#6088B4', 0, 37, 20, 16, 7.2, east),
   building('town-daycare', 'Детский центр', '#F1B784', -17, 34, 13, 15, 4.3, south),
   building('town-hospital', 'Городская больница', '#E9ECED', 2, 75, 22, 18, 8.8, east,
     [['ambulance', -7, 3.5, 3.1], ['main', 2, 3.2, 3]]),
-  building('town-school', 'Городская школа', '#D8A76C', -25, 72, 31, 14, 7.4, south,
-    [['main', 0, 3.5, 3.0]]),
+  school,
   building('town-hall', 'Мэрия', '#E1D2BC', 47, 70, 13, 17, 8.5, west),
   building('town-fire', 'Пожарная часть', '#C46B5A', 47, 86, 14, 17, 7.0, west,
     [['engine', -2.5, 5.2, 4.2], ['main', 4.5, 2.1, 2.7]]),
@@ -133,6 +135,9 @@ function ground(id: string, style: GroundStyle, x: number, z: number, width: num
 
 const pier = islandPoint(549, 310);
 const courts = islandPoint(210, 123);
+const schoolField = ground('town-school-field', 'field', -25, 91, 29, 20, { label: 'Школьное поле' });
+const schoolExit = school.rearEntrance!;
+const fieldGap = schoolField.z - schoolField.depth / 2 - schoolExit.at.z;
 const drive = (id: string, x: number, z: number, width: number, depth: number) =>
   ground(id, 'drive', x, z, width, depth, { y: 0.028 });
 const deck = {
@@ -145,7 +150,9 @@ export const blockGround: readonly BlockGround[] = [
   drive('town-police-drive', 19.75, 31.5, 2.5, 5.2),
   ground('town-daycare-path', 'paving', -17, 22.75, 3.2, 7.5),
   ground('town-school-path', 'paving', -25, 64, 5.2, 2),
-  ground('town-school-field', 'field', -25, 91, 29, 20, { label: 'Школьное поле' }),
+  ground('town-school-field-path', 'paving', schoolExit.at.x, schoolExit.at.z + fieldGap / 2,
+    schoolExit.width + 1, fieldGap),
+  schoolField,
   ground('town-hospital-ambulance', 'parking', 14.75, 70.4, 9.6, 7.5, { bays: 2, yaw: west }),
   drive('town-hospital-drive', 19.75, 69, 2.5, 5.8),
   ground('town-hospital-path', 'paving', 14.75, 77.3, 4.2, 7.5, { yaw: west }),
@@ -217,7 +224,7 @@ export const cafeSeats = cafeTables.flatMap((table, index) => [-1, 1].map((side)
 }));
 const canopy = localBox(blockShelters.find(shelter => shelter.id === 'town-rotten-pumps')!);
 export const fuelPumps = [-4, 2.7].map(x => canopy(x, 0, 0, 1.28, 2.1, 0.92));
-const field = localBox(blockGround.find(pad => pad.id === 'town-school-field')!);
+const field = localBox(schoolField);
 export const goalFrames = [-13.6, 13.6].flatMap(x => [
   field(x, 0, -2.5, 0.16, 2.7, 0.16), field(x, 0, 2.5, 0.16, 2.7, 0.16),
   field(x, 2.7, 0, 0.16, 0.16, 5.16),

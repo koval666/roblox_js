@@ -115,6 +115,19 @@ export function publicFacade(building: BlockBuilding) {
     windows(front + start, front + stop, y, tall, spacing, 0.28, frame, pane, sidePanel(side));
   }
 
+  function rearExit(outside: string, inside: string, background: string, frame: string) {
+    const entry = building.rearEntrance;
+    if (!entry) return;
+    const { at, width, height, offset } = entry;
+    const exit = localBox(at);
+    details.push({ ...exit(0, height + 0.03, -0.21, width + 0.42, 0.52, 0.42), color: background });
+    for (const side of [-1, 1]) {
+      details.push({ ...exit(side * (width / 2 + 0.075), 0, -0.055, 0.15, height, 0.11), color: frame });
+    }
+    signs.push({ ...exit(0, height + 0.085, -0.42, width, 0.42, 0), label: outside, background },
+      { ...box(offset, height + 0.085, depth / 2 - 0.265, width, 0.42, 0), label: inside, background });
+  }
+
   switch (id) {
     case 'town-police': // C7: светлые стены, тёмный пояс и крупное остекление второго этажа.
       wallColor = snow;
@@ -181,6 +194,7 @@ export function publicFacade(building: BlockBuilding) {
         sideWindows(side, 0.91, 1.93, 4.1, snow);
         sideWindows(side, 4.42, 1.83, 4.05, snow);
       }
+      rearExit('Спортивный зал', 'Выход на поле', brick, snow);
       break;
     case 'town-hall':
     case 'town-bank': {
@@ -305,17 +319,7 @@ export function publicFacade(building: BlockBuilding) {
       sign(0, 7.43, 10.3, 0.62, blue, building.label, 0.35);
       sign(-4.5, 3.59, 3.21, 0.43, blue, 'Вылет', 1.06);
       sign(4.5, 3.59, 3.21, 0.43, blue, 'Прилёт', 1.06);
-      if (building.rearEntrance) {
-        const { at, width, height } = building.rearEntrance;
-        const exit = localBox(at);
-        details.push({ ...exit(0, height + 0.03, -0.21, width + 0.42, 0.52, 0.42), color: blue });
-        for (const side of [-1, 1]) {
-          details.push({ ...exit(side * (width / 2 + 0.075), 0, -0.055, 0.15, height, 0.11), color: ink });
-        }
-        signs.push({ ...exit(0, height + 0.085, -0.42, width, 0.42, 0), label: 'Перрон', background: blue },
-          { ...box(building.rearEntrance.offset, height + 0.085, depth / 2 - 0.265, width, 0.42, 0),
-            label: 'К самолёту', background: blue });
-      }
+      rearExit('Перрон', 'К самолёту', blue, ink);
       break;
     case 'airport-tower':
       wallColor = stone;

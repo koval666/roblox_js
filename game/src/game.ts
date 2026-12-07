@@ -11,11 +11,15 @@ import { plots } from './roads';
 import { parkSeats, parkWalls } from './park';
 import { blockWalls, cafeSeats } from './blocks';
 import { outdoorSeats, outdoorWalls } from './outdoors';
+import { stopSeats, stopWalls } from './stops';
 import { createPlaneDoor, createPlaneGalley, planeSeats } from './plane';
 import { createPublicDoors } from './publicDoors';
 import { publicInteriorWalls } from './publicRooms';
 import { createPublicFurniture } from './publicFurniture';
 import { junctionWalls } from './junctions';
+import { ladders, landingClear, roofWalls } from './roofs';
+import { advanceRide, stations, usePassage, type MetroState } from './metro';
+import { entranceWalls } from './metroEntrances';
 import { findInteraction } from './interaction';
 import { createDoor, toggleDoor, updateDoor } from './doors';
 import { createVehicles, type Vehicle } from './vehicles';
@@ -41,7 +45,8 @@ export function createWorld(location: 'street' | 'island' = 'street') {
       houseFloor(object), houseCeiling(object), ...slabs, ...steps, ...rails];
   });
   if (island) walls.push(...islandWalls, ...terrainWalls, ...parkWalls, ...blockWalls,
-    ...publicInteriorWalls, ...junctionWalls, ...outdoorWalls);
+    ...publicInteriorWalls, ...junctionWalls, ...outdoorWalls, ...stopWalls);
+  if (island) walls.push(...roofWalls, ...entranceWalls);
   const houses = map.objects.filter(object => object.type === 'house');
   const doors = houses.map(createDoor);
   if (island) doors.push(...createPublicDoors(), createPlaneDoor());
@@ -77,7 +82,7 @@ export function createWorld(location: 'street' | 'island' = 'street') {
     cabinets.push(...home.cabinets);
     walls.push(...home.colliders);
   }
-  const fixedSeats = island ? [...parkSeats, ...cafeSeats, ...outdoorSeats, ...planeSeats] : [];
+  const fixedSeats = island ? [...parkSeats, ...cafeSeats, ...outdoorSeats, ...planeSeats, ...stopSeats] : [];
   return {
     location,
     map,
@@ -86,7 +91,9 @@ export function createWorld(location: 'street' | 'island' = 'street') {
     places, tables, cabinets, vehicles, furnished, publicFurnished,
     driving: undefined as Vehicle | undefined,
     exitBlocked: false,
-    targets: [...doors, ...switches, ...places, ...fixedSeats, ...vehicles,
+    metro: {} as MetroState,
+    targets: [...doors, ...switches, ...places, ...fixedSeats, ...vehicles, ...(island ? ladders : []),
+      ...(island ? stations.map(station => station.down) : []),
       ...tables.flatMap(t => t.items), ...cabinets.flatMap(c => c.targets)],
     walls,
     surfaces: walls.filter(wall => wall.surface),
@@ -122,6 +129,7 @@ function safeSpawn(world: World) {
 
 export function resetPlayer(world: World) {
   world.resets++;
+  world.metro = {};
   if (world.driving) world.driving.speed = world.driving.steering = world.driving.slipAngle = 0;
   world.driving = undefined;
   world.exitBlocked = false;
@@ -134,15 +142,25 @@ export function resetPlayer(world: World) {
 
 function outside(world: World) {
   const { x, y, z } = world.player;
-  return !Number.isFinite(x + y + z) || y < -0.1 || Math.max(Math.abs(x), y, Math.abs(z)) > world.groundSize / 2;
+  return !Number.isFinite(x + y + z) || y < (world.metro.station?.y ?? 0) - 0.1
+    || Math.max(Math.abs(x), y, Math.abs(z)) > world.groundSize / 2;
 }
 
 export function currentTarget(world: World) {
   if (world.driving) return world.driving;
+  if (world.metro.ride) return;
   if (world.player.rest) return world.player.rest;
+  const station = world.metro.station;
+  if (station) {
+    if (!world.player.grounded) return;
+    // На самом марше игрок уже прошёл точку действия у нижней ступени.
+    if (world.player.z <= station.up.z && Math.abs(world.player.x - station.x) < 1.55) return station.up;
+    return findInteraction({ ...world.player, yaw: world.yaw }, [...station.seats, station.up], station.walls);
+  }
   const target = findInteraction({ ...world.player, yaw: world.yaw }, world.targets, world.walls);
   if ((!world.player.grounded || world.player.swimming)
-    && (target?.kind === 'vehicle' || target?.kind === 'chair' || target?.kind === 'bed')) return;
+    && (target?.kind === 'vehicle' || target?.kind === 'chair' || target?.kind === 'bed'
+      || target?.kind === 'ladder' || target?.kind === 'metro')) return;
   return target;
 }
 
@@ -150,6 +168,12 @@ export function actionLabel(target: NonNullable<ReturnType<typeof currentTarget>
   const { player } = world;
   if (player.rest) return 'Встать';
   switch (target.kind) {
+    case 'metro':
+      if (!world.metro.station) return 'Спуститься в метро';
+      return world.metro.station.exits.some(at => landingClear(at, world.walls)) ? 'На улицу' : 'Выход перекрыт';
+    case 'ladder':
+      if (!landingClear(target.destination, world.walls)) return 'Выход перекрыт';
+      return target.destination.y ? 'На крышу' : 'Спуститься';
     case 'door': return target.isOpen ? 'Закрыть дверь' : 'Открыть дверь';
     case 'vehicle':
       if (!world.driving) return 'За руль';
@@ -179,6 +203,7 @@ export interface Actions {
 
 export function step(world: World, actions: Actions, seconds: number) {
   if (outside(world)) return resetPlayer(world);
+  if (world.metro.ride) return advanceRide(world, seconds);
   const { player } = world;
   const previousCar = world.driving;
   const canJump = player.grounded && !player.swimming && !player.rest && !previousCar;
@@ -187,6 +212,13 @@ export function step(world: World, actions: Actions, seconds: number) {
     const target = currentTarget(world);
     if (!target) break;
     switch (target.kind) {
+      case 'metro': return usePassage(world, target.stationId);
+      case 'ladder':
+        if (landingClear(target.destination, world.walls)) {
+          Object.assign(player, target.destination, { walkDistance: 0, verticalSpeed: 0 });
+          world.yaw = target.destination.yaw;
+        }
+        return;
       case 'vehicle':
         if (world.driving) leaveCar(world);
         else enterCar(world, target);
@@ -196,11 +228,15 @@ export function step(world: World, actions: Actions, seconds: number) {
       case 'chair':
       case 'bed':
         if (player.rest) {
-          if (endRest(player, target, world.walls)) player.rest = undefined;
+          if (endRest(player, target, world.metro.station?.walls ?? world.walls)) {
+            player.rest = undefined;
+            world.metro.arrived = false;
+          }
         } else {
           startRest(player, target);
           player.walkDistance = 0;
           player.rest = target;
+          if (world.metro.station) world.yaw = target.yaw;
         }
         break;
       case 'cupboard':
@@ -226,10 +262,11 @@ export function step(world: World, actions: Actions, seconds: number) {
     player.verticalSpeed = jumpSpeed;
   }
   const distance = 4 * seconds;
-  const { walls, surfaces } = walkingObstacles(world, distance);
-  const next = world.location === 'island'
+  const station = world.metro.station;
+  const { walls, surfaces } = station ?? walkingObstacles(world, distance);
+  const next = !station && world.location === 'island'
     ? walkAndSwim(player, moveX, moveZ, walls, surfaces, seconds)
-    : walk(player, distance * moveX, distance * moveZ, walls, surfaces, seconds);
+    : walk(player, distance * moveX, distance * moveZ, walls, surfaces, seconds, station?.y);
   const { x, z } = next;
   const walked = Math.hypot(x - player.x, z - player.z);
   player.walkDistance = walked > 1e-6 ? player.walkDistance + walked : 0;

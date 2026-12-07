@@ -71,7 +71,13 @@ export function buildPublicRooms(scene: Scene) {
         for (const side of [-1, 1]) {
           solid(box(side * wallX, y, 0, 0.013, band, wallZ * 2), accents);
         }
-        solid(box(0, y, wallZ, wallX * 2, band, 0.013), accents);
+        const exit = building.rearEntrance;
+        const runs = exit && y < exit.at.y + exit.height
+          ? [[-wallX, exit.offset - exit.width / 2], [exit.offset + exit.width / 2, wallX]]
+          : [[-wallX, wallX]];
+        for (const [left, right] of runs) {
+          solid(box((left + right) / 2, y, wallZ, right - left, band, 0.013), accents);
+        }
       }
       for (const { bounds } of rooms) {
         const box = localBox(bounds);

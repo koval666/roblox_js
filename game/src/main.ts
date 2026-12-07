@@ -5,6 +5,8 @@ import { bindInput, createInput } from './input';
 import { createLoop } from './loop';
 import { createView } from './view';
 import { recoverCar } from './driving';
+import { depart, stations } from './metro';
+import { bindMetroPanel } from './metroPanel';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const startup = document.querySelector<HTMLElement>('#startup')!;
@@ -36,6 +38,9 @@ const loop = createLoop((seconds) => {
   }
 });
 const menu = document.querySelector('dialog')!;
+const syncMetro = bindMetroPanel(id => {
+  if (!menu.open) depart(world, id);
+});
 const notice = menu.querySelector('p')!;
 const action = document.querySelector<HTMLButtonElement>('#action')!;
 const jump = document.querySelector<HTMLButtonElement>('#jump')!;
@@ -82,6 +87,9 @@ engine.runRenderLoop(() => {
   if (document.hidden || menu.open) return;
   const seconds = loop.frame(performance.now());
   const target = currentTarget(world);
+  const { station, ride, arrived } = world.metro;
+  syncMetro(world.player.rest ? (ride?.from ?? station)?.name : undefined,
+    stations, ride?.to.name, ride?.progress ?? 0, !!arrived);
   const hideJump = !!(world.driving || world.player.rest || world.player.swimming);
   if (jump.hidden !== hideJump) jump.hidden = hideJump;
   view.sync(target, seconds);

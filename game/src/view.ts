@@ -22,9 +22,13 @@ import { buildTerrain } from './terrainView';
 import { buildRoads } from './roadsView';
 import { buildJunctions } from './junctionsView';
 import { buildBlocks } from './blocksView';
+import { buildRoofs } from './roofsView';
+import { buildPlatforms } from './platformView';
+import { buildMetroEntrances } from './metroEntrancesView';
 import { buildPublicRooms } from './publicRoomsView';
 import { buildPublicFurniture } from './publicFurnitureView';
 import { buildOutdoors } from './outdoorsView';
+import { buildStops } from './stopsView';
 import { buildPark } from './parkView';
 import { buildDoors } from './doorView';
 import { currentTarget, type World } from './game';
@@ -51,14 +55,19 @@ export function createView(engine: AbstractEngine, world: World) {
     return material;
   }
 
+  // Геометрия подземной станции нужна только с первого спуска на неё.
+  const platforms = new Map<string, ReturnType<typeof buildPlatforms>>();
   if (world.location === 'island') {
     buildIsland(scene);
     buildTerrain(scene);
     buildRoads(scene);
     buildJunctions(scene);
     buildBlocks(scene);
+    buildRoofs(scene);
+    buildMetroEntrances(scene);
     buildPublicRooms(scene);
     buildOutdoors(scene);
+    buildStops(scene);
     buildPark(scene);
     scene.fogStart = 60;
     scene.fogEnd = 185;
@@ -123,6 +132,16 @@ export function createView(engine: AbstractEngine, world: World) {
   let previousResets = world.resets;
   let wasOnFoot = false;
   function sync(focus = currentTarget(world), seconds = 0) {
+    const { station, ride } = world.metro;
+    const closed = ride ? Math.min(1, ride.progress * 6, (1 - ride.progress) * 6) : 0;
+    if (station) {
+      let syncPlatform = platforms.get(station.id);
+      if (!syncPlatform) {
+        syncPlatform = buildPlatforms(scene, [station]);
+        platforms.set(station.id, syncPlatform);
+      }
+      syncPlatform(station.id, closed);
+    }
     syncDoors();
     syncVehicles();
     syncHomes(player, player.held);
@@ -131,10 +150,11 @@ export function createView(engine: AbstractEngine, world: World) {
     for (const syncCarry of tables) syncCarry(player.held);
     for (const syncLamp of lamps) syncLamp();
     const { x, y, z } = world.driving ?? player;
-    target.set(x, y + 1, z);
+    target.set(x, y + (station && player.rest ? 1.48 : 1), z);
     const horizontal = radius * Math.cos(world.pitch);
     // При работе с предметами смотрим через плечо, чтобы герой не заслонял ручки.
-    const shoulder = focus && !player.rest && focus.kind !== 'door' && focus.kind !== 'vehicle' ? 0.5 : 0;
+    const shoulder = focus && !player.rest && focus.kind !== 'door' && focus.kind !== 'vehicle'
+      && focus.kind !== 'ladder' && focus.kind !== 'metro' && !station ? 0.5 : 0;
     camera.position.set(
       x - horizontal * Math.sin(world.yaw - shoulder),
       target.y + radius * Math.sin(world.pitch),
@@ -142,7 +162,8 @@ export function createView(engine: AbstractEngine, world: World) {
     );
     // Оставляем место для ближней плоскости даже при косом взгляде вдоль стены.
     const own = world.driving ?? player.rest;
-    const obstacles = own ? world.walls.filter(wall => wall !== own.collider) : world.walls;
+    const walls = station?.walls ?? world.walls;
+    const obstacles = own ? walls.filter(wall => wall !== own.collider) : walls;
     const fraction = segmentFraction(target, camera.position, obstacles, 0.2);
     Vector3.LerpToRef(target, camera.position, fraction, camera.position);
     // При появлении и смене позы направление задаёт точка размещения героя.

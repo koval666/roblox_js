@@ -19,7 +19,7 @@ export function createPublicDoors() {
     .map(entry => {
       const thickness = 0.24;
       const center = localBox(entry.at)(0, 0, thickness / 2, 0, 0, 0);
-      // На посадке створка открывается к перрону по ходу выхода из терминала.
+      // Задние створки открываются наружу по ходу выхода из здания.
       if (entry === rearEntrance) center.yaw += Math.PI;
       const finish = serviceDoors.has(id) ? 'service' : 'storefront';
       // У вышки марш расположен слева от входа.

@@ -131,8 +131,8 @@ function edgeDistance(point: Point, wall: WallBox) {
 
 // Из всех опор под ногами доступна самая высокая в пределах одной ступени.
 // Этаж над головой остаётся потолком, пока герой не поднялся по лестнице.
-export function supportHeight(point: Point, surfaces: readonly WallBox[]) {
-  let floor = 0;
+export function supportHeight(point: Point, surfaces: readonly WallBox[], ground = 0) {
+  let floor = ground;
   for (const surface of surfaces) {
     if (!nearby(point, surface, epsilon)) continue;
     const edge = edgeDistance(point, surface);
@@ -148,7 +148,7 @@ export function supportHeight(point: Point, surfaces: readonly WallBox[]) {
 
 type Walker = Point & { verticalSpeed?: number; grounded?: boolean };
 
-export function walk(from: Walker, dx: number, dz: number, walls: readonly WallBox[], surfaces: readonly WallBox[], seconds = 0) {
+export function walk(from: Walker, dx: number, dz: number, walls: readonly WallBox[], surfaces: readonly WallBox[], seconds = 0, ground = 0) {
   // Даже за длинный шаг не пропускаем промежуточные ступени и вершину прыжка.
   const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.12), Math.ceil(seconds * 60));
   if (count > 1) {
@@ -163,7 +163,7 @@ export function walk(from: Walker, dx: number, dz: number, walls: readonly WallB
   for (let i = 0; i < count; i++) {
     const next = movePlayer(position, dx / count, dz / count, walls);
     position = { ...next, y: position.y };
-    let floor = supportHeight(position, surfaces);
+    let floor = supportHeight(position, surfaces, ground);
     let ceiling = Infinity;
     for (const wall of walls) {
       if (!nearby(position, wall, 2 * playerRadius)) continue;

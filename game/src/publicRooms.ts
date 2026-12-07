@@ -10,6 +10,7 @@ type FloorPlan = {
   right?: readonly RoomSpec[];
   hall?: 'left' | 'center' | 'right';
   entryDepth?: number;
+  rearExitRoom?: string;
 };
 
 type BuildingPlan = {
@@ -76,7 +77,7 @@ const plans: Record<string, BuildingPlan> = {
     ground: {
       entry: ['lobby', 'Школьный холл'], hall: 'center',
       left: [['classroom', 'Кабинет рисования'], ['science', 'Кабинет естественных наук']],
-      right: [['gym', 'Спортивный зал']],
+      right: [['gym', 'Спортивный зал']], rearExitRoom: 'gym',
     },
     upper: {
       elevation: 3.7, entry: ['gallery', 'Школьная галерея'], hall: 'center',
@@ -314,13 +315,15 @@ function createInterior(building: BlockBuilding): PublicInterior {
       const pitch = (end - entryEnd) / specs.length;
       for (const [i, spec] of specs.entries()) {
         const front = entryEnd + i * pitch;
-        const back = front + pitch;
-        const doorway = opening('z', edge, front, back, y, ceiling, turn);
+        const lastRoom = i === specs.length - 1;
+        const hasRearExit = lastRoom && spec[0] === plan.rearExitRoom;
+        const roomBack = hasRearExit ? back : front + pitch;
+        const doorway = opening('z', edge, front, roomBack, y, ceiling, turn);
         add('wall', (left + right) / 2, y, front, right - left, ceiling - y, partition);
-        if (i === specs.length - 1 && reserveBack) {
-          add('wall', (left + right) / 2, y, back, right - left, ceiling - y, partition);
+        if (lastRoom && reserveBack && !hasRearExit) {
+          add('wall', (left + right) / 2, y, roomBack, right - left, ceiling - y, partition);
         }
-        room(spec, { left, right, front, back }, y, ceiling, doorway);
+        room(spec, { left, right, front, back: roomBack }, y, ceiling, doorway);
       }
     }
   }
